@@ -57,7 +57,7 @@ function normalizePics(major) {
   }));
 }
 
-export function normalizeDynamic(item) {
+export function normalizeDynamic(item, depth = 0) {
   if (!item) return null;
   const author = normalizeAuthor(item.modules?.module_author);
   const dynamic = item.modules?.module_dynamic || {};
@@ -72,6 +72,12 @@ export function normalizeDynamic(item) {
     archive?.title ||
     '';
   const id = String(item.id_str || '');
+  const isForward = item.type === 'DYNAMIC_TYPE_FORWARD';
+  // Expand one level of the forwarded original. B站 does not nest forwards, and
+  // the depth guard keeps `orig.orig` (or a malformed payload) from recursing.
+  const orig = depth === 0 && isForward ? item.orig : null;
+  const origNormalized = orig ? normalizeDynamic(orig, depth + 1) : null;
+  const origPics = Array.isArray(origNormalized?.pics) ? origNormalized.pics : [];
   return {
     id,
     type: item.type || '',
@@ -96,7 +102,12 @@ export function normalizeDynamic(item) {
       : null,
     stat: normalizeStat(item.modules?.module_stat),
     visible: item.visible !== false,
-    is_forward: item.type === 'DYNAMIC_TYPE_FORWARD',
+    is_forward: isForward,
+    orig_id: orig?.id_str ? String(orig.id_str) : null,
+    orig: origNormalized
+      ? { ...origNormalized, pics: origPics.slice(0, 9), pics_total: origPics.length }
+      : null,
+    ...(isForward && !origNormalized ? { orig_missing: true } : {}),
     tag: item.modules?.module_tag?.text || '',
     is_top: item.modules?.module_tag?.text === '置顶',
   };

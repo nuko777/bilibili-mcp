@@ -8,7 +8,7 @@ import { buildQuery, extractWbiKeys, getMixinKey, signParams } from '../src/core
 import { normalizeCookieObjects, parseCookieHeader, serializeCookies, missingLoginCookies } from '../src/core/cookies.mjs';
 import { parseAgentBrowserCookies, parseCookiePayload } from '../src/core/cookie-input.mjs';
 import { authStatus } from '../src/api/account.mjs';
-import { normalizeDynamic } from '../src/api/dynamics.mjs';
+import { dynamicFeed, normalizeDynamic } from '../src/api/dynamics.mjs';
 import { parseMessageContent } from '../src/api/messages.mjs';
 import { normalizeVideo, parseVideoRef, resolveFrameTimes, formatDuration } from '../src/core/format.mjs';
 import { selectVideoStream } from '../src/media/playurl.mjs';
@@ -208,6 +208,110 @@ test('dynamic normalization extracts author, video card and stats', () => {
   assert.equal(dynamic.stat.like, 268);
   assert.equal(dynamic.stat.liked, false);
   assert.equal(dynamic.url, 'https://t.bilibili.com/1261291569711939586');
+});
+
+test('forward dynamics keep one level of the original item', () => {
+  const dynamic = normalizeDynamic({
+    id_str: '111',
+    type: 'DYNAMIC_TYPE_FORWARD',
+    modules: {
+      module_author: { mid: 1, name: '转发者' },
+      module_dynamic: { desc: { text: '解锁新形象！' } },
+      module_stat: { like: { count: 1, status: false }, comment: { count: 0 }, forward: { count: 2 } },
+    },
+    orig: {
+      id_str: '222',
+      type: 'DYNAMIC_TYPE_DRAW',
+      modules: {
+        module_author: { mid: 2, name: '原作者' },
+        module_dynamic: { desc: { text: '被转发的原文' }, major: { draw: { items: [] } } },
+        module_stat: { like: { count: 5, status: true }, comment: { count: 3 }, forward: { count: 1 } },
+      },
+      orig: { id_str: 'stale' },
+    },
+  });
+  assert.equal(dynamic.is_forward, true);
+  assert.equal(dynamic.text, '解锁新形象！');
+  assert.equal(dynamic.orig_id, '222');
+  assert.equal(dynamic.orig.id, '222');
+  assert.equal(dynamic.orig.author.name, '原作者');
+  assert.equal(dynamic.orig.text, '被转发的原文');
+  assert.equal(dynamic.orig.stat.like, 5);
+  assert.equal(dynamic.orig.orig, null);
+  assert.equal('orig_missing' in dynamic, false);
+});
+
+test('forward dynamics without an original mark orig_missing', () => {
+  const dynamic = normalizeDynamic({
+    id_str: '333',
+    type: 'DYNAMIC_TYPE_FORWARD',
+    modules: { module_author: { mid: 1, name: '转发者' }, module_dynamic: { desc: { text: '原文已删除' } } },
+  });
+  assert.equal(dynamic.is_forward, true);
+  assert.equal(dynamic.orig, null);
+  assert.equal(dynamic.orig_id, null);
+  assert.equal(dynamic.orig_missing, true);
+});
+
+test('non-forward dynamics have no orig fields', () => {
+  const dynamic = normalizeDynamic({
+    id_str: '444',
+    type: 'DYNAMIC_TYPE_DRAW',
+    modules: { module_author: { mid: 1, name: 'UP' }, module_dynamic: { desc: { text: '普通动态' } } },
+  });
+  assert.equal(dynamic.orig, null);
+  assert.equal(dynamic.orig_id, null);
+  assert.equal('orig_missing' in dynamic, false);
+});
+
+test('forwarded original caps pictures at nine', () => {
+  const pics = Array.from({ length: 12 }, (_, index) => ({
+    src: `https://i0.hdslb.com/bfs/p${index}.jpg`,
+    width: 10,
+    height: 10,
+  }));
+  const dynamic = normalizeDynamic({
+    id_str: '555',
+    type: 'DYNAMIC_TYPE_FORWARD',
+    modules: { module_author: { mid: 1, name: '转发者' }, module_dynamic: { desc: { text: '转发' } } },
+    orig: {
+      id_str: '666',
+      type: 'DYNAMIC_TYPE_DRAW',
+      modules: {
+        module_author: { mid: 2, name: '原作者' },
+        module_dynamic: { desc: { text: '原文' }, major: { draw: { items: pics } } },
+      },
+    },
+  });
+  assert.equal(dynamic.orig.pics.length, 9);
+  assert.equal(dynamic.orig.pics_total, 12);
+});
+
+test('dynamic feed items keep the forwarded original', async () => {
+  const fake = {
+    get: async () => ({
+      data: {
+        items: [
+          {
+            id_str: '777',
+            type: 'DYNAMIC_TYPE_FORWARD',
+            modules: { module_author: { mid: 1, name: '转发者' }, module_dynamic: { desc: { text: '转发语' } } },
+            orig: {
+              id_str: '888',
+              type: 'DYNAMIC_TYPE_DRAW',
+              modules: { module_author: { mid: 2, name: '原作者' }, module_dynamic: { desc: { text: '原文' } } },
+            },
+          },
+        ],
+        offset: '',
+        has_more: false,
+      },
+    }),
+  };
+  const feed = await dynamicFeed(fake, { page: 1 });
+  assert.equal(feed.items.length, 1);
+  assert.equal(feed.items[0].orig.id, '888');
+  assert.equal(feed.items[0].orig.text, '原文');
 });
 
 test('like_dynamic previews and sends the captured opus thumb request', async () => {

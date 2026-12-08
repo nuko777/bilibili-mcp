@@ -1,6 +1,6 @@
 # Changelog
 
-## 未发布
+## 0.1.0-beta.11 — 2026-12-09
 
 - 修复转发动态丢失原文：`normalizeDynamic` 展开一层 `orig`，`dynamic_detail` / `dynamic_feed` / `user_dynamics` 都返回 `orig_id` / `orig` / `orig_missing`
 - 新增只读工具 `image_download`：把 B站图床图片下载到本地缓存并返回路径，可选 `include_image_data`；带主机白名单、重定向复检、单图 20MB 上限和惰性清理

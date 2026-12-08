@@ -1,0 +1,6 @@
+# Package bundle: the inserted row is this package's own Host plugin, which
+# registers the bundled MCP server with the MCP manager instead of composing a
+# dsh-mcp-client row.
+- insert:
+    - id: bilibili-mcp
+      name: '@lobo777/bilibili-mcp'

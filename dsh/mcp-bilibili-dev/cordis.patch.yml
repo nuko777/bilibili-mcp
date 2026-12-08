@@ -1,0 +1,6 @@
+# Maintainer connection: registers the server from this checkout with the MCP
+# manager. Edit src/server.mjs, then reload the connection (disable and enable
+# this entry in Plugin Manager, or restart `dsh web`).
+- insert:
+    - id: mcp-bilibili-dev
+      name: '@local/bilibili-mcp-dev'

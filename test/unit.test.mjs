@@ -13,7 +13,7 @@ import { parseMessageContent } from '../src/api/messages.mjs';
 import { normalizeVideo, parseVideoRef, resolveFrameTimes, formatDuration } from '../src/core/format.mjs';
 import { selectVideoStream } from '../src/media/playurl.mjs';
 import { BiliClient } from '../src/core/http.mjs';
-import { choosePage, resolveShortVideoRef, search } from '../src/api/videos.mjs';
+import { choosePage, resolveShortVideoRef, search, userCoinedVideos, userLikedVideos } from '../src/api/videos.mjs';
 import { popularList } from '../src/api/rankings.mjs';
 import { replyNotifications } from '../src/api/notifications.mjs';
 import { runTool, toolMap, validateToolArgs } from '../src/tools/index.mjs';
@@ -31,7 +31,7 @@ import {
   sendMessage,
 } from '../src/api/actions.mjs';
 import { videoFrames } from '../src/media/frames.mjs';
-import { listFavoriteFolders } from '../src/api/favorites.mjs';
+import { listFavorites, listFavoriteFolders } from '../src/api/favorites.mjs';
 import { decodeDanmakuSeg, decodeDanmakuView } from '../src/api/danmaku.mjs';
 
 const IMG = '7cd084941338484aae1ad9425b84077c';
@@ -537,6 +537,99 @@ test('favorite folder listings expose only media_id, never legacy fid', async ()
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].id, '4312261209');
   assert.equal('fid' in result.items[0], false);
+});
+
+test('user likes and coins read public history by vmid', async () => {
+  const calls = [];
+  const fake = {
+    get: async (url, params, options) => {
+      calls.push({ url, params, options });
+      if (url.endsWith('/x/space/like/video')) {
+        return {
+          data: {
+            list: [
+              {
+                bvid: 'BV1like00001',
+                title: 'liked',
+                duration: 5,
+                pubdate: 1700000000,
+                owner: { mid: 1, name: 'up' },
+                stat: { view: 10 },
+              },
+            ],
+          },
+        };
+      }
+      if (url.endsWith('/x/space/coin/video')) {
+        return {
+          data: [
+            {
+              bvid: 'BV1coin00001',
+              title: 'coined',
+              coins: 2,
+              time: 1700000000,
+              duration: 6,
+              owner: { mid: 2, name: 'up2' },
+              stat: { view: 3 },
+            },
+          ],
+        };
+      }
+      throw new Error(`unexpected ${url}`);
+    },
+  };
+
+  const likes = await userLikedVideos(fake, { mid: '42' });
+  assert.equal(likes.mid, '42');
+  assert.equal(likes.total, 1);
+  assert.equal(likes.items[0].bvid, 'BV1like00001');
+  assert.equal(calls[0].url, 'https://api.bilibili.com/x/space/like/video');
+  assert.equal(calls[0].params.vmid, '42');
+
+  const coins = await userCoinedVideos(fake, { mid: '42' });
+  assert.equal(coins.items[0].bvid, 'BV1coin00001');
+  assert.equal(coins.items[0].coins, 2);
+  assert.equal(coins.items[0].coin_time, 1700000000);
+  assert.equal(calls[1].params.vmid, '42');
+
+  await assert.rejects(userLikedVideos(fake, {}), /需要提供 mid/);
+});
+
+test('list_favorites reads public folders when mid is given', async () => {
+  const calls = [];
+  const fake = {
+    uid: '1',
+    get: async (url, params) => {
+      calls.push({ url, params });
+      return {
+        data: {
+          count: 1,
+          has_more: false,
+          list: [{ id: 4312261209, fid: 43122612, title: '默认收藏夹', attr: 0, media_count: 28 }],
+        },
+      };
+    },
+  };
+  const result = await listFavorites(fake, { mid: '42' });
+  assert.equal(calls[0].url, 'https://api.bilibili.com/x/v3/fav/folder/created/list');
+  assert.equal(calls[0].params.up_mid, '42');
+  assert.equal(calls[0].params.pn, 1);
+  assert.equal(result.total, 1);
+  assert.equal(result.items[0].id, '4312261209');
+  assert.equal('fid' in result.items[0], false);
+  assert.equal(result.has_more, false);
+});
+
+test('user history tools require mid and are read-only', () => {
+  for (const name of ['user_likes', 'user_coins', 'user_favorite_folders']) {
+    const tool = toolMap.get(name);
+    assert.ok(tool, `missing tool ${name}`);
+    assert.equal(tool.annotations.readOnlyHint, true);
+    assert.throws(() => validateToolArgs(tool, {}), /缺少必填参数/);
+    assert.doesNotThrow(() => validateToolArgs(tool, { mid: '42' }));
+  }
+  const favorites = toolMap.get('list_favorites');
+  assert.doesNotThrow(() => validateToolArgs(favorites, { mid: '42' }));
 });
 
 test('image comments are blocked before any API call', async () => {

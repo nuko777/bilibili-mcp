@@ -1,9 +1,15 @@
 {
   "name": "@lobo777/bilibili-mcp",
-  "version": "0.1.0-beta.9",
+  "version": "0.1.0-beta.10",
   "private": false,
   "description": "Bilibili MCP server for DeepSeek Harness and any stdio MCP client",
   "type": "module",
+  "exports": {
+    ".": "./dsh/plugin/index.mjs",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./dsh/plugin/locale/*.json",
+    "./icon": "./dsh/plugin/icon.svg"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/nuko777/bilibili-mcp.git"
@@ -14,10 +20,17 @@
     "src/",
     "scripts/",
     "skills/",
+    "dsh/plugin/",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE",
     "cookies.example.json"
   ],
+  "dsh": {
+    "bundle": {
+      "patch": "./dsh/plugin/cordis.patch.yml"
+    }
+  },
   "publishConfig": {
     "access": "public"
   },

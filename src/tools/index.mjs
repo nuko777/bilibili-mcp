@@ -4,14 +4,16 @@ import {
   relatedVideos,
   search,
   toviewList,
+  userCoinedVideos,
   userInfo,
+  userLikedVideos,
   userVideos,
   videoInfo,
   watchHistory,
 } from '../api/videos.mjs';
 import { getTranscript } from '../media/subtitles.mjs';
 import { framesAsImages, imageFile, videoFrames } from '../media/frames.mjs';
-import { listFavorites } from '../api/favorites.mjs';
+import { listFavorites, listPublicFavoriteFolders } from '../api/favorites.mjs';
 import { listFollowers, listFollowings } from '../api/relations.mjs';
 import {
   atNotifications,
@@ -380,6 +382,22 @@ export const tools = [
       }),
   },
   {
+    name: 'user_likes',
+    title: '用户最近点赞',
+    description: '读取指定用户最近点赞的视频（B站公开数据；对方在隐私设置里隐藏时会返回权限错误）。',
+    annotations: readOnly(),
+    inputSchema: schema({ mid: str('用户 UID') }, ['mid']),
+    handler: async (args, ctx) => userLikedVideos(ctx.client, { mid: args.mid }),
+  },
+  {
+    name: 'user_coins',
+    title: '用户最近投币',
+    description: '读取指定用户最近投币的视频，含投币数量和时间（B站公开数据；对方隐藏时会返回权限错误）。',
+    annotations: readOnly(),
+    inputSchema: schema({ mid: str('用户 UID') }, ['mid']),
+    handler: async (args, ctx) => userCoinedVideos(ctx.client, { mid: args.mid }),
+  },
+  {
     name: 'list_followings',
     title: '关注列表',
     description: '获取当前账号（或指定用户）的关注列表，支持分页。',
@@ -413,10 +431,11 @@ export const tools = [
     name: 'list_favorites',
     title: '收藏夹与收藏内容',
     description:
-      '不传 folder_id 时列出收藏夹；传 folder_id 时读取该收藏夹的视频内容（支持分页）。',
+      '不传 folder_id 时列出收藏夹（传 mid 时列出该用户的公开收藏夹）；传 folder_id 时读取该收藏夹的视频内容（支持分页）。',
     annotations: readOnly(),
     inputSchema: schema({
       folder_id: str('收藏夹 media_id；不传则只列收藏夹'),
+      mid: str('用户 UID；不传 folder_id 时生效，不传则列自己的收藏夹'),
       page: num('页码', { default: 1, minimum: 1 }),
       ps: num('每页 1-40', { default: 20, minimum: 1, maximum: 40 }),
       keyword: str('收藏夹内搜索关键词'),
@@ -425,10 +444,31 @@ export const tools = [
     handler: async (args, ctx) =>
       listFavorites(ctx.client, {
         folderId: args.folder_id,
+        mid: args.mid,
         page: args.page ?? 1,
         ps: args.ps ?? 20,
         keyword: args.keyword || '',
         order: args.order || 'mtime',
+      }),
+  },
+  {
+    name: 'user_favorite_folders',
+    title: '用户公开收藏夹',
+    description: '列出指定用户的公开收藏夹；收藏内容用 list_favorites 传 folder_id 读取。',
+    annotations: readOnly(),
+    inputSchema: schema(
+      {
+        mid: str('用户 UID'),
+        page: num('页码', { default: 1, minimum: 1 }),
+        ps: num('每页 1-40', { default: 20, minimum: 1, maximum: 40 }),
+      },
+      ['mid'],
+    ),
+    handler: async (args, ctx) =>
+      listPublicFavoriteFolders(ctx.client, {
+        mid: args.mid,
+        page: args.page ?? 1,
+        ps: args.ps ?? 20,
       }),
   },
   {

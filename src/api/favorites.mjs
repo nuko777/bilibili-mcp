@@ -34,6 +34,24 @@ export async function listFavoriteFolders(client, { mid, cacheTtl = 60_000 } = {
   };
 }
 
+export async function listPublicFavoriteFolders(client, { mid, page = 1, ps = 20 } = {}) {
+  if (!mid) throw new Error('需要提供 mid');
+  const pn = Math.max(1, Number(page) || 1);
+  const size = Math.max(1, Math.min(Number(ps) || 20, 40));
+  const json = await client.get(
+    'https://api.bilibili.com/x/v3/fav/folder/created/list',
+    { up_mid: String(mid), pn, ps: size },
+    { cacheTtl: 60_000 },
+  );
+  return {
+    mid: String(mid),
+    page: pn,
+    total: Number(json.data?.count) || safeArray(json.data?.list).length,
+    has_more: Boolean(json.data?.has_more),
+    items: safeArray(json.data?.list).map(normalizeFolder),
+  };
+}
+
 function normalizeMedia(media) {
   const bvid = media.bvid || media.bv_id || '';
   return {
@@ -55,8 +73,11 @@ function normalizeMedia(media) {
   };
 }
 
-export async function listFavorites(client, { folderId, page = 1, ps = 20, keyword = '', order = 'mtime' } = {}) {
-  if (!folderId) return listFavoriteFolders(client);
+export async function listFavorites(client, { folderId, mid, page = 1, ps = 20, keyword = '', order = 'mtime' } = {}) {
+  if (!folderId) {
+    if (mid) return listPublicFavoriteFolders(client, { mid, page, ps });
+    return listFavoriteFolders(client);
+  }
   const json = await client.get(
     'https://api.bilibili.com/x/v3/fav/resource/list',
     {

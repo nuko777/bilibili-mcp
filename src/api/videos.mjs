@@ -1,5 +1,6 @@
 import { BiliError } from '../core/errors.mjs';
 import {
+  formatDate,
   normalizePage,
   normalizeVideo,
   parseDuration,
@@ -364,6 +365,41 @@ export async function userVideos(client, { mid, page = 1, limit = 20, order = 'p
         'user_videos',
       ),
     ),
+  };
+}
+
+export async function userLikedVideos(client, { mid } = {}) {
+  if (!mid) throw new Error('需要提供 mid');
+  const json = await client.get(
+    'https://api.bilibili.com/x/space/like/video',
+    { vmid: String(mid) },
+    { cacheTtl: 60_000 },
+  );
+  const list = safeArray(Array.isArray(json.data) ? json.data : json.data?.list);
+  return {
+    mid: String(mid),
+    total: list.length,
+    items: list.map((item) => normalizeVideo(item, 'user_likes')),
+  };
+}
+
+export async function userCoinedVideos(client, { mid } = {}) {
+  if (!mid) throw new Error('需要提供 mid');
+  const json = await client.get(
+    'https://api.bilibili.com/x/space/coin/video',
+    { vmid: String(mid) },
+    { cacheTtl: 60_000 },
+  );
+  const list = safeArray(Array.isArray(json.data) ? json.data : json.data?.list);
+  return {
+    mid: String(mid),
+    total: list.length,
+    items: list.map((item) => ({
+      ...normalizeVideo(item, 'user_coins'),
+      coins: Number(item.coins) || 0,
+      coin_time: item.time || 0,
+      coin_time_text: item.time ? formatDate(item.time) : '',
+    })),
   };
 }
 

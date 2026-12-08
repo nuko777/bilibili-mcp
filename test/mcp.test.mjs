@@ -75,7 +75,7 @@ test('MCP handshake, tool discovery, tool errors and ping', async (t) => {
   assert.ok(init.result.instructions.includes('bilibili-login'));
 
   const list = await client.send('tools/list', {});
-  assert.equal(list.result.tools.length, 47);
+  assert.equal(list.result.tools.length, 48);
   const names = new Set(list.result.tools.map((tool) => tool.name));
   for (const expected of [
     'auth_status',

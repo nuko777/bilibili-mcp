@@ -13,6 +13,7 @@ import {
 } from '../api/videos.mjs';
 import { getTranscript } from '../media/subtitles.mjs';
 import { framesAsImages, imageFile, videoFrames } from '../media/frames.mjs';
+import { downloadImages } from '../media/images.mjs';
 import { listFavorites, listPublicFavoriteFolders } from '../api/favorites.mjs';
 import { listFollowers, listFollowings } from '../api/relations.mjs';
 import {
@@ -284,6 +285,26 @@ export const tools = [
               : undefined,
       };
     },
+  },
+  {
+    name: 'image_download',
+    title: '下载 B站图片',
+    description:
+      '把 B站图床图片（*.hdslb.com / *.biliimg.com，仅 https）下载到本地缓存目录并返回绝对路径；默认不把图片放进上下文。可选 include_image_data 在体积预算内直接返回图片。单张上限 20MB，最多 9 张。',
+    annotations: readOnly(),
+    inputSchema: schema(
+      {
+        urls: arr('图片 URL 数组（1-9 张）', {
+          items: { type: 'string' },
+          minItems: 1,
+          maxItems: 9,
+        }),
+        include_image_data: bool('是否同时返回图片数据（单张 4MB、合计 9MB 预算）', { default: false }),
+      },
+      ['urls'],
+    ),
+    handler: async (args) =>
+      downloadImages({ urls: args.urls, includeImageData: Boolean(args.include_image_data) }),
   },
   {
     name: 'danmaku',

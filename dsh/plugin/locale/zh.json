@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "B 站 MCP",
-    "description": "把本包内置的 B 站 MCP 服务器注册到 DSH 的 MCP manager，28 个读取工具和 19 个写入工具以 mcp__bilibili__* 出现。复用 bilibili-login 保存的 Cookie；写工具默认 dry-run，只有 confirm=true 才执行。"
+    "description": "把本包内置的 B 站 MCP 服务器注册到 DSH 的 MCP manager，29 个读取工具和 19 个写入工具以 mcp__bilibili__* 出现。复用 bilibili-login 保存的 Cookie；写工具默认 dry-run，只有 confirm=true 才执行。"
   }
 }

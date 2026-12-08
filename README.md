@@ -8,7 +8,7 @@
 
 - Node.js >= 20.10（推荐 24），**零运行时依赖**
 - stdio JSON-RPC 2.0，可直接接入 DSH、Claude Desktop、其他 MCP 客户端
-- 28 个只读工具 + 19 个写工具
+- 29 个只读工具 + 19 个写工具
 - 支持排行榜、热门、每周必看、视频信息/字幕/关键帧/九宫格/弹幕、评论、搜索、用户、关注、收藏夹管理、通知、私信、动态流
 - 写操作默认 dry-run，只有 `confirm=true` 才执行
 - 登录态由外部 skill/脚本注入，MCP 本身不读取浏览器、不解密 Cookie 数据库
@@ -25,7 +25,7 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 
 1. DSH → **插件** → **添加插件** → **安装第三方插件**
 2. 输入 `@lobo777/bilibili-mcp`（也可以写 `@lobo777/bilibili-mcp@beta`），点安装
-3. **插件** 页出现「B 站 MCP」后，工具以 `mcp__bilibili__*` 出现（47 个：28 读 + 19 写）
+3. **插件** 页出现「B 站 MCP」后，工具以 `mcp__bilibili__*` 出现（48 个：29 读 + 19 写）
 
 插件把包里自带的 `src/server.mjs` 注册给 DSH 的 MCP manager，运行的就是安装到 profile 里的这个版本，不需要额外安装或下载。
 
@@ -125,7 +125,7 @@ src/server.mjs
   ├─ initialize / tools/list / tools/call / ping
   ├─ Cookie 文件 mtime 检查与热重载
   ├─ 工具参数校验
-  └─ src/tools/index.mjs（47 个工具）
+  └─ src/tools/index.mjs（48 个工具）
         ├─ src/api/*      业务 API 与字段归一化
         ├─ src/core/*     HTTP、WBI、Cookie、配置、错误
         └─ src/media/*    字幕、关键帧、播放流、ffmpeg
@@ -187,7 +187,7 @@ src/server.mjs
 
 ## 工具
 
-### 读取（28）
+### 读取（29）
 
 | 类别 | 工具 |
 |---|---|
@@ -195,6 +195,7 @@ src/server.mjs
 | 榜单 | `rank_list`、`popular_list`、`weekly_issues`、`weekly_list`、`precious_list` |
 | 视频 | `video_info`、`video_transcript`、`video_frames`（含九宫格）、`danmaku`、`related_videos` |
 | 评论 | `comments`（视频/动态，含楼中楼、state、@成员、置顶 `top_replies`） |
+| 图片 | `image_download`（B站图床下载到本地缓存，可选内联图片） |
 | 搜索/用户 | `search`（支持 `min_play` 过滤）、`user_info`、`user_videos`、`user_likes`、`user_coins` |
 | 社交 | `list_followings`、`list_followers`、`list_favorites`、`user_favorite_folders` |
 | 消息 | `notifications`、`messages` |
@@ -264,10 +265,12 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 | `BILI_COOKIE` | 完整 Cookie 头；优先级最高 |
 | `BILI_SESSDATA` / `BILI_JCT` / `BILI_DEDEUSERID` / `BILI_BUVID3` / `BILI_BUVID4` | 单项 Cookie，与文件合并 |
 | `BILI_CONFIG_DIR` | Cookie 配置目录 |
-| `BILI_CACHE_DIR` | 缓存目录（关键帧等） |
+| `BILI_CACHE_DIR` | 缓存目录（关键帧、`images/` 图片） |
 | `BILI_FFMPEG` | ffmpeg 可执行文件路径 |
 | `BILI_TEST_BVID` | 可选：`test:live` / `verify` 使用的测试视频 |
 | `BILI_LIVE_TEST` / `BILI_LIVE_WRITE` | 开启真实网络测试 / 可逆写测试 |
+
+图片缓存在 `BILI_CACHE_DIR/images`，按 7 天、最多 500 张 / 200MB 惰性淘汰（只删缓存，不影响已返回的路径）。
 
 ## 测试
 
@@ -382,7 +385,7 @@ Cookie 等价于账号密码。
 src/
   server.mjs            stdio MCP 入口
   mcp/protocol.mjs      JSON-RPC 结果/工具描述
-  tools/index.mjs       47 个工具 schema + 参数校验
+  tools/index.mjs       48 个工具 schema + 参数校验
   core/                 HTTP、WBI、bili_ticket、Cookie、配置、错误、格式化
   api/                  榜单、视频、互动、关系、收藏、消息、动态
   media/                字幕、关键帧、播放流、ffmpeg

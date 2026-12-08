@@ -33,6 +33,7 @@ import {
 import { videoFrames } from '../src/media/frames.mjs';
 import { listFavorites, listFavoriteFolders } from '../src/api/favorites.mjs';
 import { decodeDanmakuSeg, decodeDanmakuView } from '../src/api/danmaku.mjs';
+import { downloadImages, isAllowedImageUrl, pruneImageCache } from '../src/media/images.mjs';
 
 const IMG = '7cd084941338484aae1ad9425b84077c';
 const SUB = '4932caff0ff746eab6f01bf08b70ac45';
@@ -1444,4 +1445,123 @@ test('cookie CLI saves and merges stdin without temporary files', async () => {
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('image downloads are restricted to B站 https CDN hosts', () => {
+  assert.equal(isAllowedImageUrl('https://i0.hdslb.com/bfs/a.jpg'), true);
+  assert.equal(isAllowedImageUrl('https://archive.biliimg.com/bfs/a.png'), true);
+  assert.equal(isAllowedImageUrl('http://i0.hdslb.com/bfs/a.jpg'), false);
+  assert.equal(isAllowedImageUrl('https://evilhdslb.com/a.jpg'), false);
+  assert.equal(isAllowedImageUrl('https://i0.hdslb.com.evil.com/a.jpg'), false);
+  assert.equal(isAllowedImageUrl('https://example.com/a.jpg'), false);
+  assert.equal(isAllowedImageUrl('not a url'), false);
+});
+
+test('image download saves allowed images and reports failures per url', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-images-'));
+  const previous = process.env.BILI_CACHE_DIR;
+  process.env.BILI_CACHE_DIR = dir;
+  try {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const calls = [];
+    const fetchImpl = async (url) => {
+      calls.push(String(url));
+      if (String(url).includes('/redirect')) {
+        return new Response(null, { status: 302, headers: { location: 'https://evil.example/x.png' } });
+      }
+      if (String(url).includes('/missing')) return new Response('nope', { status: 404 });
+      return new Response(png, { status: 200, headers: { 'content-type': 'image/png' } });
+    };
+    const result = await downloadImages({
+      urls: [
+        'https://i0.hdslb.com/bfs/ok.png',
+        'https://i0.hdslb.com/bfs/missing.png',
+        'https://evil.example/x.png',
+        'https://i0.hdslb.com/bfs/redirect.png',
+      ],
+      fetchImpl,
+    });
+    assert.equal(result.count, 1);
+    assert.equal(result.saved[0].content_type, 'image/png');
+    assert.equal(result.failed.length, 3);
+    assert.ok(result.failed.some((item) => /只允许 https/.test(item.error)));
+    assert.ok(result.failed.some((item) => /HTTP 404/.test(item.error)));
+    assert.ok(result.failed.some((item) => /不允许的图片地址/.test(item.error)));
+    assert.equal(calls.includes('https://evil.example/x.png'), false);
+    const stat = await fs.stat(result.saved[0].path);
+    assert.equal(stat.size, png.length);
+
+    const again = await downloadImages({ urls: ['https://i0.hdslb.com/bfs/ok.png'], fetchImpl });
+    assert.equal(again.saved[0].cached, true);
+    assert.equal(calls.filter((url) => url.endsWith('/ok.png')).length, 1);
+  } finally {
+    if (previous === undefined) delete process.env.BILI_CACHE_DIR;
+    else process.env.BILI_CACHE_DIR = previous;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('image download can inline image data within budget', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-images-'));
+  const previous = process.env.BILI_CACHE_DIR;
+  process.env.BILI_CACHE_DIR = dir;
+  try {
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const result = await downloadImages({
+      urls: ['https://i0.hdslb.com/bfs/inline.png'],
+      includeImageData: true,
+      fetchImpl: async () => new Response(png, { status: 200, headers: { 'content-type': 'image/png' } }),
+    });
+    assert.equal(result.image_data_count, 1);
+    assert.equal(result.__images.length, 1);
+    assert.equal(result.__images[0].mimeType, 'image/png');
+    assert.equal(result.__images[0].data, png.toString('base64'));
+  } finally {
+    if (previous === undefined) delete process.env.BILI_CACHE_DIR;
+    else process.env.BILI_CACHE_DIR = previous;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('image cache pruning removes expired files', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-images-'));
+  const previous = process.env.BILI_CACHE_DIR;
+  process.env.BILI_CACHE_DIR = dir;
+  try {
+    const images = path.join(dir, 'images');
+    await fs.mkdir(images, { recursive: true });
+    const oldFile = path.join(images, 'old.jpg');
+    const freshFile = path.join(images, 'fresh.jpg');
+    await fs.writeFile(oldFile, Buffer.alloc(10));
+    await fs.writeFile(freshFile, Buffer.alloc(10));
+    const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    await fs.utimes(oldFile, old, old);
+    const result = await pruneImageCache();
+    assert.equal(result.removed, 1);
+    await assert.rejects(fs.stat(oldFile));
+    await fs.stat(freshFile);
+  } finally {
+    if (previous === undefined) delete process.env.BILI_CACHE_DIR;
+    else process.env.BILI_CACHE_DIR = previous;
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('image_download tool requires 1-9 urls', () => {
+  const tool = toolMap.get('image_download');
+  assert.ok(tool);
+  assert.equal(tool.annotations.readOnlyHint, true);
+  assert.throws(() => validateToolArgs(tool, {}), /缺少必填参数/);
+  assert.doesNotThrow(() => validateToolArgs(tool, { urls: ['https://i0.hdslb.com/a.png'] }));
+  assert.throws(() => validateToolArgs(tool, { urls: [] }), /至少需要 1 项/);
+  assert.throws(
+    () => validateToolArgs(tool, { urls: Array.from({ length: 10 }, (_, index) => `https://i0.hdslb.com/${index}.png`) }),
+    /最多 9 项/,
+  );
 });

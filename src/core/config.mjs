@@ -31,6 +31,7 @@ export function paths() {
     cookieFile: path.join(configDir, 'cookies.json'),
     cacheDir: defaultCacheDir(),
     framesDir: path.join(defaultCacheDir(), 'frames'),
+    imagesDir: path.join(defaultCacheDir(), 'images'),
   };
 }
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 未发布
+
+- 修复转发动态丢失原文：`normalizeDynamic` 展开一层 `orig`，`dynamic_detail` / `dynamic_feed` / `user_dynamics` 都返回 `orig_id` / `orig` / `orig_missing`
+- 新增只读工具 `image_download`：把 B站图床图片下载到本地缓存并返回路径，可选 `include_image_data`；带主机白名单、重定向复检、单图 20MB 上限和惰性清理
+- 工具总数 48（29 读 + 19 写），离线测试 63 项
+
 ## 0.1.0-beta.10 — 2026-12-09
 
 - DSH 接入改为插件方式：包内声明 `dsh.bundle`，在 DSH 的「插件 → 添加插件 → 安装第三方插件」里按包名 `@lobo777/bilibili-mcp` 安装即可，不用手改 profile，也不用全局安装

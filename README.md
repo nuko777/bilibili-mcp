@@ -53,7 +53,7 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 ```bash
 git clone https://github.com/nuko777/bilibili-mcp.git
 cd bilibili-mcp
-npm test          # 60 个离线测试，不需要登录
+npm test          # 74 个离线测试，不需要登录
 npm start         # 启动 stdio MCP Server
 ```
 
@@ -74,6 +74,32 @@ Cookie 文件位置：
 也支持环境变量：`BILI_COOKIE`（完整 Cookie 头，优先级最高），或 `BILI_SESSDATA` / `BILI_JCT` / `BILI_DEDEUSERID` / `BILI_BUVID3` / `BILI_BUVID4`（与文件合并）。运行中的 MCP 会检查 `cookies.json` 的 mtime，文件更新后自动重载；完整 `BILI_COOKIE` 在进程生命周期内固定。
 
 每日首次调用 `auth_status` 会刷新 `bili_ticket` 并静默写回 `cookies.json`；它只返回元数据，不返回 Cookie 值。未登录时先调用 `login_qr`。每日运营流程见 [skills/bilibili-ops/SKILL.md](skills/bilibili-ops/SKILL.md)。
+
+## B站通知（可选）
+
+包内还带一个可选的 DSH Host 插件 `@lobo777/bilibili-mcp/notifier`：每 60 秒读取一次「回复 / @ / 关注的人私信」未读数，有新增时向**最近活跃的会话**发一条提醒。默认关闭（插件行默认禁用）。
+
+在 DSH 的「插件」页启用 `bilibili-notifier`，或在 profile 的 `cordis.patch.yml` 中：
+
+```yaml
+- id: bilibili-notifier
+  disabled: false
+```
+
+| 配置键 | 默认 | 说明 |
+| --- | --- | --- |
+| `intervalMs` | `60000` | 轮询间隔，最小 15000 |
+| `repeatMs` | `600000` | 未读一直存在时的重复提醒间隔；`0` 表示每轮有未读都提醒 |
+| `targetSessionId` | `""` | 固定提醒会话；留空取最近活跃会话 |
+
+- 只统计 `follow_unread` 私信，不统计未关注用户、业务消息、点赞和系统通知。
+- 不预检 Cookie；未登录或接口失败只写日志，不会尝试登录或刷新登录态。
+- 不读取消息/通知列表，因此不会把消息标为已读。
+- 状态只在内存里，DSH 重启后从零开始；不写 `~/.dsh/bilibili-notifier.json`。
+- 提醒文案只有数量和类别，例如 `[B站通知] 回复 2 条，@我 1 条，私信 3 条`，不带“去回复”之类指令。
+- 同一条评论既是回复又 @ 我时，按 `recv_reply` 去重显示为 `[B站通知] 回复/@ 共 1 条`；分开的事件仍分别显示。
+- 同一轮内“读掉一条 + 新来一条”总数不变时，靠 `repeatMs` 兜底；要立即发现只能读取消息列表，但那会把消息标为已读，所以不做。
+- 回复和 @ 是独立计数；同时出现时，分别读取 `reply` / `at` 通知才会全部归零。
 
 ## Skills
 
@@ -246,7 +272,7 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 ## 测试
 
 ```bash
-npm test          # 60 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
+npm test          # 74 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
 npm run test:live # 需要有效 Cookie；BILI_TEST_BVID 可选
 ```
 
@@ -262,7 +288,7 @@ BILI_LIVE_TEST=1 BILI_LIVE_WRITE=1 npm run test:live
 
 ### 版本约定
 
-- 预发布：`0.1.0-beta.N`，tag 为 `v0.1.0-beta.N`（例如 `v0.1.0-beta.13`），npm dist-tag 为 `beta`。
+- 预发布：`0.1.0-beta.N`，tag 为 `v0.1.0-beta.N`（例如 `v0.1.0-beta.14`），npm dist-tag 为 `beta`。
 - 正式版：`X.Y.Z`，tag 为 `vX.Y.Z`，npm dist-tag 为 `latest`。
 - DSH 插件随主包一起发布（`package.json` 的 `dsh.bundle`），不需要单独发版。
 - 不要重复发布已存在的版本；工作流检测到 npm 上已有同版本会跳过 publish，但仍会创建 GitHub Release。
@@ -271,19 +297,19 @@ BILI_LIVE_TEST=1 BILI_LIVE_WRITE=1 npm run test:live
 
 ```bash
 # 1. 改版本号（不要让它自动打 tag）+ 更新 CHANGELOG.md
-npm version 0.1.0-beta.13 --no-git-tag-version
+npm version 0.1.0-beta.14 --no-git-tag-version
 
 # 2. 跑离线测试
 npm test
 
 # 3. 提交
 git add -A
-git commit -m "release: 0.1.0-beta.13"
+git commit -m "release: 0.1.0-beta.14"
 
 # 4. 打 annotated tag 并推送（tag 才会触发 Release）
-git tag -a v0.1.0-beta.13 -m "v0.1.0-beta.13"
+git tag -a v0.1.0-beta.14 -m "v0.1.0-beta.14"
 git push origin main
-git push origin v0.1.0-beta.13
+git push origin v0.1.0-beta.14
 ```
 
 > 只推 `main` 不会发包，必须推 tag。工作流会校验 tag 必须等于 `v${package.json.version}`，不一致会直接失败。

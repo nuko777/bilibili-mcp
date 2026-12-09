@@ -154,11 +154,42 @@ export async function fetchSessionMessages(client, { talkerId, limit = 30, sessi
       };
     })
     .sort((a, b) => (a.msg_seqno || 0) - (b.msg_seqno || 0) || (a.timestamp || 0) - (b.timestamp || 0));
+
+  // fetch_session_msgs only reads; B站 keeps the unread counter until an
+  // explicit update_ack. Do it after the messages are captured so a failed
+  // ack does not lose the readable content.
+  let readAck = 'empty';
+  let readAckError = '';
+  if (messages.length > 0) {
+    if (!client.csrf) {
+      readAck = 'skipped';
+      readAckError = '缺少 bili_jct（CSRF Token），无法标记已读';
+    } else {
+      try {
+        await client.postSignedForm(
+          'https://api.vc.bilibili.com/session_svr/v1/session_svr/update_ack',
+          {
+            talker_id: String(talkerId),
+            session_type: sessionType,
+            ack_seqno: String(messages[messages.length - 1].msg_seqno || ''),
+            csrf: client.csrf,
+          },
+        );
+        readAck = 'marked';
+      } catch (error) {
+        readAck = 'failed';
+        readAckError = error instanceof Error ? error.message : String(error);
+      }
+    }
+  }
+
   return {
     talker_id: String(talkerId),
     session_type: sessionType,
-    read_side_effect: true,
+    read_side_effect: readAck === 'marked',
     read_note: MESSAGE_READ_NOTE,
+    read_ack: readAck,
+    ...(readAckError ? { read_ack_error: readAckError } : {}),
     messages,
   };
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-beta.14 — 2026-12-10
+
+- 新增可选的 DSH Host 通知插件 `@lobo777/bilibili-mcp/notifier`：轮询回复 / @ / 关注私信未读，按需提醒最近活跃会话
+- 通知器直接复用 `authStatus` / `BiliClient`，不再启动 `bili` 子进程，不依赖全局安装或 PATH
+- 私信只统计 `follow_unread`；不预检 Cookie，未登录或接口失败只写日志；不持久化状态文件
+- 修复 `messages` 读取私信后未清零未读数：读取后调用 `update_ack` 标记会话已读
+- 通知文案对“既是回复又 @ 我”的同一条评论按 `recv_reply` 去重，显示为 `回复/@ 共 N 条`
+- 默认关闭（插件行默认禁用）；`intervalMs` / `repeatMs` / `targetSessionId` 可配置，未读清零后下一条立即提醒
+- 新增通知器单测和 `messages` 已读确认测试，离线测试 74 项
+
 ## 0.1.0-beta.13 — 2026-12-09
 
 - 图片评论从独立 CLI 整合为 `src/media/image-comment.mjs` 内部模块，`post_comment` 直接调用，不再启动子进程

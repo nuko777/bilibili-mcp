@@ -8,7 +8,7 @@ import { normalizeCookieObjects, parseCookieHeader, serializeCookies, missingLog
 import { parseAgentBrowserCookies } from '../src/core/cookie-input.mjs';
 import { authStatus } from '../src/api/account.mjs';
 import { dynamicFeed, normalizeDynamic } from '../src/api/dynamics.mjs';
-import { parseMessageContent } from '../src/api/messages.mjs';
+import { parseMessageContent, fetchSessionMessages } from '../src/api/messages.mjs';
 import { normalizeVideo, parseVideoRef, resolveFrameTimes, formatDuration } from '../src/core/format.mjs';
 import { selectVideoStream } from '../src/media/playurl.mjs';
 import { BiliClient } from '../src/core/http.mjs';
@@ -175,6 +175,91 @@ test('message content parsing handles text, image and recall', () => {
   assert.equal(parseMessageContent({ msg_type: 1, content: '{"content":"你好"}' }).text, '你好');
   assert.equal(parseMessageContent({ msg_type: 2, content: '{"url":"//i0.hdslb.com/x.jpg"}' }).text, '[图片]');
   assert.equal(parseMessageContent({ msg_type: 13, content: '{}' }).text, '[撤回]');
+});
+
+test('fetchSessionMessages acknowledges the latest message as read', async () => {
+  const calls = [];
+  const client = {
+    csrf: 'csrf-token',
+    requireLogin() {},
+    async getSigned(url, params) {
+      assert.match(url, /fetch_session_msgs/);
+      assert.equal(params.talker_id, '12539868');
+      return {
+        data: {
+          messages: [
+            { msg_key: 1, msg_seqno: 10, sender_uid: 2, receiver_id: 3, receiver_type: 1, msg_type: 1, content: '{"content":"hi"}', timestamp: 100 },
+            { msg_key: 2, msg_seqno: 11, sender_uid: 2, receiver_id: 3, receiver_type: 1, msg_type: 1, content: '{"content":"yo"}', timestamp: 101 },
+          ],
+        },
+      };
+    },
+    async postSignedForm(url, form) {
+      calls.push({ url, form });
+      return { code: 0 };
+    },
+  };
+  const result = await fetchSessionMessages(client, { talkerId: '12539868' });
+  assert.equal(result.read_ack, 'marked');
+  assert.equal(result.read_side_effect, true);
+  assert.equal(result.messages.length, 2);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /update_ack/);
+  assert.deepEqual(calls[0].form, {
+    talker_id: '12539868',
+    session_type: 1,
+    ack_seqno: '11',
+    csrf: 'csrf-token',
+  });
+});
+
+test('fetchSessionMessages keeps content when the read acknowledgement fails', async () => {
+  const client = {
+    csrf: 'csrf-token',
+    requireLogin() {},
+    async getSigned() {
+      return {
+        data: {
+          messages: [
+            { msg_key: 1, msg_seqno: 10, sender_uid: 2, receiver_id: 3, receiver_type: 1, msg_type: 1, content: '{"content":"hi"}', timestamp: 100 },
+          ],
+        },
+      };
+    },
+    async postSignedForm() {
+      throw new Error('ack down');
+    },
+  };
+  const result = await fetchSessionMessages(client, { talkerId: '12539868' });
+  assert.equal(result.read_ack, 'failed');
+  assert.equal(result.read_side_effect, false);
+  assert.match(result.read_ack_error, /ack down/);
+  assert.equal(result.messages.length, 1);
+});
+
+test('fetchSessionMessages skips acknowledgement without a CSRF token', async () => {
+  let ackCalled = false;
+  const client = {
+    csrf: '',
+    requireLogin() {},
+    async getSigned() {
+      return {
+        data: {
+          messages: [
+            { msg_key: 1, msg_seqno: 10, sender_uid: 2, receiver_id: 3, receiver_type: 1, msg_type: 1, content: '{"content":"hi"}', timestamp: 100 },
+          ],
+        },
+      };
+    },
+    async postSignedForm() {
+      ackCalled = true;
+    },
+  };
+  const result = await fetchSessionMessages(client, { talkerId: '12539868' });
+  assert.equal(result.read_ack, 'skipped');
+  assert.equal(result.read_side_effect, false);
+  assert.match(result.read_ack_error, /bili_jct/);
+  assert.equal(ackCalled, false);
 });
 
 test('dynamic normalization extracts author, video card and stats', () => {

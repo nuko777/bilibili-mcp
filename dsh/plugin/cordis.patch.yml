@@ -1,6 +1,11 @@
-# Package bundle: the inserted row is this package's own Host plugin, which
-# registers the bundled MCP server with the MCP manager instead of composing a
-# dsh-mcp-client row.
+# Package bundle: the inserted rows are Host plugins from this package. The
+# first registers the bundled MCP server with the MCP manager instead of
+# composing a dsh-mcp-client row; the second is an optional Bilibili unread
+# notifier. The row is disabled by default: enable it from the Plugins page or
+# override it with `disabled: false` in the profile patch.
 - insert:
     - id: bilibili-mcp
       name: '@lobo777/bilibili-mcp'
+    - id: bilibili-notifier
+      name: '@lobo777/bilibili-mcp/notifier'
+      disabled: true

@@ -1,11 +1,12 @@
 {
   "name": "@lobo777/bilibili-mcp",
-  "version": "0.1.0-beta.13",
+  "version": "0.1.0-beta.14",
   "private": false,
   "description": "Bilibili MCP server for DeepSeek Harness and any stdio MCP client",
   "type": "module",
   "exports": {
     ".": "./dsh/plugin/index.mjs",
+    "./notifier": "./src/notifier/index.mjs",
     "./package.json": "./package.json",
     "./locale/*.json": "./dsh/plugin/locale/*.json",
     "./icon": "./dsh/plugin/icon.svg"
@@ -43,7 +44,7 @@
   "scripts": {
     "start": "node src/server.mjs",
     "status": "node src/cli.mjs status",
-    "test": "node --test test/unit.test.mjs test/mcp.test.mjs",
+    "test": "node --test test/unit.test.mjs test/mcp.test.mjs test/notifier.test.mjs",
     "test:live": "node --test test/live.test.mjs"
   },
   "keywords": [
@@ -51,7 +52,8 @@
     "mcp",
     "model-context-protocol",
     "dsh",
-    "deepseek-harness"
+    "deepseek-harness",
+    "notifier"
   ],
   "license": "MIT"
 }

@@ -53,7 +53,7 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 ```bash
 git clone https://github.com/nuko777/bilibili-mcp.git
 cd bilibili-mcp
-npm test          # 60 个离线测试，不需要登录
+npm test          # 61 个离线测试，不需要登录
 npm start         # 启动 stdio MCP Server
 ```
 
@@ -246,7 +246,7 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 ## 测试
 
 ```bash
-npm test          # 60 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
+npm test          # 61 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
 npm run test:live # 需要有效 Cookie；BILI_TEST_BVID 可选
 ```
 

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { buildQuery, extractWbiKeys, getMixinKey, signParams } from '../src/core/wbi.mjs';
 import { normalizeCookieObjects, parseCookieHeader, serializeCookies, missingLoginCookies } from '../src/core/cookies.mjs';
 import { parseAgentBrowserCookies, parseCookiePayload } from '../src/core/cookie-input.mjs';
@@ -737,17 +736,14 @@ test('user history tools require mid and are read-only', () => {
   assert.doesNotThrow(() => validateToolArgs(favorites, { mid: '42' }));
 });
 
-test('image comments are blocked before any API call', async () => {
-  const fake = { requireLogin() {} };
-  await assert.rejects(
-    postComment(fake, {
-      bvid: 'BV1img000001',
-      message: '喵',
-      imagePaths: ['C:/tmp/7.png'],
-      confirm: true,
-    }),
-    (error) => error.code === -400 && /post-image-comment\.mjs/.test(error.hint || ''),
-  );
+test('post_comment accepts image paths', () => {
+  const tool = toolMap.get('post_comment');
+  assert.ok(tool);
+  assert.doesNotThrow(() => validateToolArgs(tool, {
+    video: 'BV1img000001',
+    message: '喵',
+    image_paths: ['C:/tmp/7.png'],
+  }));
 });
 
 test('search min_play filters low-view results', async () => {
@@ -1261,7 +1257,7 @@ test('auth_status returns ticket metadata without cookie values', async () => {
   assert.equal(status.is_login, true);
   assert.equal(status.cookie_update.cookies, undefined);
   assert.equal(status.cookie_update.expires_at, '2023-11-17T22:13:20.000Z');
-  assert.match(status.cookie_update_hint, /refresh-ticket/);
+  assert.match(status.cookie_update_hint, /静默写回/);
   assert.equal(status.cookie_update_error, undefined);
 });
 
@@ -1377,74 +1373,6 @@ test('cookie payload detects header and agent-browser line formats', () => {
   assert.equal(lines.cookies.SESSDATA, 'session');
   assert.equal(lines.cookies.bmg_af_sc, undefined);
   assert.ok(lines.skipped.some((item) => item.name === 'bmg_af_sc'));
-});
-
-test('cookie CLI saves and merges stdin without temporary files', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-cookie-cli-'));
-  const run = (args, input) => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['scripts/cookie.mjs', ...args], {
-      cwd: process.cwd(),
-      env: { ...process.env, BILI_CONFIG_DIR: dir },
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-    child.on('error', reject);
-    child.on('close', (code) => resolve({ code, stdout, stderr }));
-    child.stdin.end(input);
-  });
-
-  const lines = [
-    'SESSDATA=session',
-    'bili_jct=csrf',
-    'bmg_af_sc={"none":1}',
-    '',
-  ].join('\n');
-  try {
-    const conflict = await run(['--refresh-ticket', '--save'], '');
-    assert.equal(conflict.code, 1);
-    assert.match(conflict.stderr, /需单独使用/);
-
-    const full = await run(['--save'], lines);
-    assert.equal(full.code, 0, full.stderr);
-    const saved = JSON.parse(full.stdout);
-    assert.equal(saved.mode, 'replace');
-    assert.deepEqual(saved.changed, ['SESSDATA', 'bili_jct']);
-    assert.equal(saved.skipped[0].name, 'bmg_af_sc');
-    assert.ok(saved.missing_recommended.includes('DedeUserID'));
-    const config = JSON.parse(await fs.readFile(path.join(dir, 'cookies.json'), 'utf8'));
-    assert.equal(config.cookies.SESSDATA, 'session');
-    assert.equal(config.cookies.bmg_af_sc, undefined);
-    config.cookies.bmg_af_sc = '{"none":1}';
-    await fs.writeFile(path.join(dir, 'cookies.json'), JSON.stringify(config, null, 2));
-
-    const merged = await run(
-      ['--merge', '--save'],
-      JSON.stringify({ cookies: { bili_ticket: 'ticket', bili_ticket_expires: '1700259200' } }),
-    );
-    assert.equal(merged.code, 0, merged.stderr);
-    const mergedSummary = JSON.parse(merged.stdout);
-    assert.equal(mergedSummary.mode, 'merge');
-    assert.deepEqual(mergedSummary.changed, ['bili_ticket', 'bili_ticket_expires']);
-    const after = JSON.parse(await fs.readFile(path.join(dir, 'cookies.json'), 'utf8'));
-    assert.equal(after.cookies.SESSDATA, 'session');
-    assert.equal(after.cookies.bili_ticket, 'ticket');
-    assert.equal(after.cookies.bmg_af_sc, undefined);
-    assert.ok(mergedSummary.skipped.some((item) => item.name === 'bmg_af_sc'));
-
-    const header = await run([], lines);
-    assert.equal(header.code, 0, header.stderr);
-    assert.equal(header.stdout.trim(), 'SESSDATA=session; bili_jct=csrf');
-    assert.match(header.stderr, /bmg_af_sc/);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
 });
 
 test('image downloads are restricted to B站 https CDN hosts', () => {

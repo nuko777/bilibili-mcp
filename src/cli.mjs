@@ -24,8 +24,7 @@ function usage() {
   --json           输出原始 JSON（默认已是 JSON）
 
 登录态:
-  MCP 不提取登录态。请使用 bilibili-login skill，或设置 BILI_COOKIE，
-  或运行 node scripts/cookie.mjs --save --verify 从 stdin 写入 Cookie。
+  未登录时先调用 MCP 的 login_qr 工具扫码，或设置 BILI_COOKIE。
 
 配置文件: ${paths().cookieFile}
 `;

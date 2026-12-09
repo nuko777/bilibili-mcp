@@ -19,11 +19,11 @@ import {
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const READ_TOOLS = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name);
 const WRITE_TOOLS = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
-const INSTRUCTIONS = `B站 MCP（${tools.length} 个工具）。使用前需由外部 agent/用户通过 bilibili-login skill 写入 Cookie；本 server 不提取登录态。
+const INSTRUCTIONS = `B站 MCP（${tools.length} 个工具）。未登录时先用 login_qr 获取二维码，扫码后 login_qr_check 检查并写入本地 Cookie（详见 bilibili-login skill）；agent-browser 是外部依赖，本 server 不内置浏览器。
 读取类：${READ_TOOLS.join(' / ')}。
 写入类：${WRITE_TOOLS.join(' / ')}。
 写入类工具默认 dry-run；只有 confirm=true 才会真正执行。投币不可撤销，发布评论/动态/私信是公开行为，执行前先向用户确认内容。
-每天首次使用前运行 node scripts/cookie.mjs --refresh-ticket 刷新并写回 bili_ticket；auth_status 只返回元数据，不返回 Cookie 值。
+每日首次调用 auth_status 会刷新 bili_ticket 并静默写回本地 cookies.json；auth_status 只返回元数据，不返回 Cookie 值。
 标签补齐是逐条请求，列表默认只补前 20 条；需要更少请求时设置 include_tags=false。`;
 
 let client;

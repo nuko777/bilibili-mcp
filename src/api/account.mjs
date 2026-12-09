@@ -59,11 +59,11 @@ export async function authStatus(client, { forceTicketRefresh = false } = {}) {
     cookie_update: cookieUpdate || undefined,
     cookie_update_error: cookieUpdateError || undefined,
     cookie_update_hint: cookieUpdate
-      ? 'bili_ticket 已在当前进程刷新；运行 node scripts/cookie.mjs --refresh-ticket 写回本地 cookies.json（不返回 Cookie 值）。'
+      ? 'bili_ticket 已在当前进程刷新；auth_status 会静默写回本地 cookies.json（不返回 Cookie 值）。'
       : undefined,
     hint: isLogin
       ? undefined
-      : 'MCP 不提取登录态。请使用 bilibili-login skill 从浏览器获取 Cookie，写入配置或 BILI_COOKIE 后重试。',
+      : '未登录。先调用 login_qr 获取二维码，扫码后调用 login_qr_check 检查并写入本地 Cookie。',
   };
 }
 

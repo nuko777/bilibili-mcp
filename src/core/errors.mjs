@@ -14,7 +14,7 @@ export function hintForCode(code, context = '') {
   const numeric = Number(code);
   switch (numeric) {
     case -101:
-      return '登录态无效或已过期：请使用 bilibili-login skill 在本机重新写入 Cookie，然后重试（或重启 MCP 连接）。';
+      return '登录态无效或已过期：请调用 login_qr 扫码登录，再用 login_qr_check 检查并写入 Cookie，然后重试。';
     case -352:
       return '触发 B 站风控（-352）：稍后重试，避免短时间大量请求；也可重新登录刷新 Cookie。';
     case -403:

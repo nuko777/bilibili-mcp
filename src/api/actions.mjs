@@ -8,9 +8,6 @@ import { getDynamicDetail, normalizeDynamic, resetDynamicFeedCursors } from './d
 import { accountInfo } from './account.mjs';
 import { listFavoriteFolders } from './favorites.mjs';
 
-const IMAGE_COMMENT_BLOCKED_HINT =
-  'MCP 不发布图片评论（API 图片评论可能仅自己可见）。请按 bilibili-browser-comment skill 的说明，运行 scripts/post-image-comment.mjs 发布。';
-
 function preview(action, target, details = {}, hint = '未执行任何写操作。将 confirm 设为 true 后才会真正执行。') {
   return {
     ok: true,
@@ -461,12 +458,6 @@ export async function postComment(
   if (!text) throw new BiliError('评论内容不能为空', { code: -400 });
   if (text.length > 1000) throw new BiliError('评论内容过长（最多 1000 字）', { code: -400 });
   const paths = Array.isArray(imagePaths) ? imagePaths.filter(Boolean) : imagePaths ? [imagePaths] : [];
-  if (paths.length) {
-    throw new BiliError('MCP 已阻止带图评论发布', {
-      code: -400,
-      hint: IMAGE_COMMENT_BLOCKED_HINT,
-    });
-  }
   const mentionIds = normalizeMentionIds(mentionUserIds);
   if (mentionIds.length > 10) throw new BiliError('单次最多 @ 10 个用户', { code: -400 });
   if (parent && !root) {
@@ -484,6 +475,7 @@ export async function postComment(
     comment_oid: oid,
     comment_type: type,
     message: text,
+    image_paths: paths.length ? paths : undefined,
     reply_to: isNestedReply ? String(parent) : undefined,
     mention_user_ids: mentionIds.length ? mentionIds : undefined,
     root: root ? String(root) : undefined,
@@ -528,6 +520,11 @@ export async function postComment(
     resolved.kind === 'video'
       ? `https://www.bilibili.com/video/${target.bvid}/`
       : `https://www.bilibili.com/opus/${target.dynamic_id}`;
+  await assertImageBatch(paths);
+  const pics = [];
+  for (const filePath of paths) {
+    pics.push(await uploadBfsImage(client, filePath, { referer }));
+  }
   const form = {
     oid,
     type,
@@ -541,6 +538,7 @@ export async function postComment(
   if (syncToDynamic) form.sync_to_dynamic = 1;
   if (root) form.root = String(root);
   if (parent) form.parent = String(parent);
+  if (pics.length) form.pictures = JSON.stringify(pics);
   // B站 now requires WBI signing on /x/v2/reply/add. A plain form POST is
   // accepted with state=0, but the comment is then only visible to its author
   // (state=17, anonymous reads return 12006). The web UI sends w_rid/wts too.
@@ -578,6 +576,8 @@ export async function postComment(
     }
   }
   const pendingReview = state === 11 || state === 17;
+  const responsePictures = result.data?.reply?.content?.pictures;
+  const pictures = Array.isArray(responsePictures) && responsePictures.length ? responsePictures : pics;
   return {
     ok: result.code === 0,
     action: 'comment',
@@ -588,6 +588,15 @@ export async function postComment(
     message: finalMessage,
     reply_to: replyTo || undefined,
     mentions: mentions.length ? mentions : undefined,
+    pictures: pictures.length
+      ? pictures.map((picture) => ({
+          url: String(picture.img_src || picture.url || ''),
+          width: Number(picture.img_width ?? picture.width) || 0,
+          height: Number(picture.img_height ?? picture.height) || 0,
+          size: Number(picture.img_size ?? picture.size) || 0,
+        }))
+      : undefined,
+    has_image: pictures.length > 0,
     state,
     visible,
     pending_review: pendingReview,
@@ -604,7 +613,7 @@ export async function postComment(
   };
 }
 
-async function uploadDynamicImage(client, filePath, { referer = 'https://t.bilibili.com/' } = {}) {
+export async function uploadBfsImage(client, filePath, { referer = 'https://t.bilibili.com/', biz = 'new_dyn', category = 'daily' } = {}) {
   const ext = path.extname(filePath).toLowerCase();
   if (!['.jpg', '.jpeg', '.png', '.gif'].includes(ext)) {
     throw new BiliError(`不支持的图片格式：${ext || '(无扩展名)'}`, {
@@ -638,8 +647,8 @@ async function uploadDynamicImage(client, filePath, { referer = 'https://t.bilib
   parts.push(data);
   push('\r\n');
   for (const [name, value] of [
-    ['biz', 'new_dyn'],
-    ['category', 'daily'],
+    ['biz', biz],
+    ['category', category],
     ['csrf', client.csrf],
   ]) {
     push(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`);
@@ -657,7 +666,7 @@ async function uploadDynamicImage(client, filePath, { referer = 'https://t.bilib
     retry: 0,
   });
   const image = result.data;
-  if (!image?.image_url) throw new BiliError('动态图片上传失败', { endpoint: 'upload_bfs', details: result });
+  if (!image?.image_url) throw new BiliError('图片上传失败', { endpoint: 'upload_bfs', details: result });
   return {
     img_src: image.image_url,
     img_width: image.image_width,
@@ -802,7 +811,7 @@ export async function postDynamic(client, { text, imagePaths = [], video, mentio
 
   const pics = [];
   for (const filePath of paths) {
-    pics.push(await uploadDynamicImage(client, filePath));
+    pics.push(await uploadBfsImage(client, filePath));
   }
   const uploadId = `${client.uid}_${Math.floor(Date.now() / 1000)}_${crypto.randomInt(1000, 9999)}`;
   const dynReq = {

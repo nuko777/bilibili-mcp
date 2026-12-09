@@ -35,7 +35,7 @@ async function check(name, fn) {
 process.stdout.write(`cookie source: ${bootstrap.source}\n`);
 await check('auth_status', async () => {
   const status = await authStatus(client);
-  if (!status.is_login) throw new Error('未登录；请先用 bilibili-login skill 写入 Cookie');
+  if (!status.is_login) throw new Error('未登录；请先调用 login_qr 扫码登录');
   return `${status.uname} (${status.mid}) coins=${status.coins}`;
 });
 await check('rank_list', async () => {

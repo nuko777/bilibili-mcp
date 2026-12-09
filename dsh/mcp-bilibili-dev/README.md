@@ -5,7 +5,7 @@
 面向用户的正式版就是本仓库这个 npm 包（`@lobo777/bilibili-mcp`，在 **插件 → 添加插件** 里按包名安装）。两者注册的 `serverName` 都是 `bilibili`，同一个 profile 只能启用一个。
 
 - 工具名：`mcp__bilibili__*`（29 个读取工具 + 19 个写入工具）
-- 登录态：沿用 `%APPDATA%\bilibili-mcp\cookies.json`（由 `bilibili-login` skill 或 `node scripts/cookie.mjs` 写入）
+- 登录态：沿用 `%APPDATA%\bilibili-mcp\cookies.json`（由 `login_qr` 扫码登录写入）
 - 写入类工具默认 dry-run，只有 `confirm=true` 才真正执行
 - 单个工具调用超时 180 秒，适合字幕、关键帧这类慢接口
 

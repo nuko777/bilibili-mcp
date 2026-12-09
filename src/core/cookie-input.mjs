@@ -1,5 +1,4 @@
-import { parseCookieHeader, serializeCookies } from './cookies.mjs';
-import { BiliClient } from './http.mjs';
+import { parseCookieHeader } from './cookies.mjs';
 
 const MAX_COOKIE_LENGTH = 8192;
 const UNSAFE_COOKIE_VALUE = /["{};,\\\s\x00-\x1f\x7f]/;
@@ -69,7 +68,7 @@ export function sanitizeCookieMap(input) {
 }
 
 /**
- * Unified stdin parser for scripts/cookie.mjs.
+ * Cookie input parser used by the login tooling.
  *
  * Supported inputs:
  * - canonical JSON `{ "cookies": { ... } }` (cookies.json has this shape);
@@ -144,18 +143,4 @@ export function parseAgentBrowserCookies(raw) {
     cookies[name] = value;
   });
   return { cookies, skipped };
-}
-
-export async function verifyCookies(cookies) {
-  const client = new BiliClient({ cookieHeader: serializeCookies(cookies) });
-  const nav = await client.get('https://api.bilibili.com/x/web-interface/nav', {}, { allowCodes: [0, -101] });
-  const isLogin = nav.code === 0 && Boolean(nav.data?.isLogin);
-  return {
-    ok: isLogin,
-    is_login: isLogin,
-    uname: nav.data?.uname || '',
-    mid: nav.data?.mid ? String(nav.data.mid) : '',
-    coins: nav.data?.money ?? null,
-    level: nav.data?.level_info?.current_level ?? null,
-  };
 }

@@ -53,30 +53,17 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 ```bash
 git clone https://github.com/nuko777/bilibili-mcp.git
 cd bilibili-mcp
-npm test          # 50 个离线测试，不需要登录
+npm test          # 62 个离线测试，不需要登录
 npm start         # 启动 stdio MCP Server
 ```
 
 ## 登录态
 
-MCP 只消费登录态，不提取登录态。推荐流程：
+MCP 不直接读取你日常浏览器的 Cookie；扫码登录由 `login_qr` 工具调用外部 `agent-browser` 完成。前置条件：安装 `agent-browser`（`npm i -g agent-browser`，或设置 `AGENT_BROWSER_BIN`），并准备可用的 Chrome（`agent-browser doctor` 可检查）。
 
-1. 按 `bilibili-login` skill 选择一种方式：
-   - 有 `agent-browser`：打开海外登录页扫码，用统一脚本导入并校验；
-   - 有 `chrome-devtools` MCP：从已登录页面的 `nav` 请求读取 Cookie；
-   - 或由用户在自己的终端执行 `node scripts/cookie.mjs --save --verify`。
-2. 校验：
-
-```bash
-# agent-browser：直接管道
-agent-browser cookies get | node scripts/cookie.mjs --save --verify
-
-# 手动 / chrome-devtools：命令会等待 stdin，粘贴 Cookie 后 Ctrl-D / Ctrl-Z+Enter
-node scripts/cookie.mjs --save --verify
-
-# 非交互：从文件或 here-doc 读 stdin
-cat cookie-header.txt | node scripts/cookie.mjs --save --verify
-```
+1. 调用 `login_qr`：通过 agent-browser 打开 B站海外登录页，返回二维码图片（约 3 分钟有效）。
+2. 用户扫码并在手机确认；agent 不轮询，等用户回复。
+3. 调用 `login_qr_check`：已登录则把 Cookie 写入本地 `cookies.json` 并关闭浏览器；未登录可再次检查或重新获取二维码。
 
 Cookie 文件位置：
 
@@ -84,23 +71,9 @@ Cookie 文件位置：
 - macOS/Linux: `~/.config/bilibili-mcp/cookies.json`
 - 可用 `BILI_CONFIG_DIR` 覆盖。
 
-也支持环境变量：`BILI_COOKIE`（完整 Cookie 头，优先级最高），或 `BILI_SESSDATA` / `BILI_JCT` / `BILI_DEDEUSERID` / `BILI_BUVID3` / `BILI_BUVID4`（与文件合并）。
+也支持环境变量：`BILI_COOKIE`（完整 Cookie 头，优先级最高），或 `BILI_SESSDATA` / `BILI_JCT` / `BILI_DEDEUSERID` / `BILI_BUVID3` / `BILI_BUVID4`（与文件合并）。运行中的 MCP 会检查 `cookies.json` 的 mtime，文件更新后自动重载；完整 `BILI_COOKIE` 在进程生命周期内固定。
 
-运行中的 MCP 会检查 `cookies.json` 的 mtime，文件更新后自动重载；若客户端仍显示旧登录态，重连 MCP。完整 `BILI_COOKIE` 在进程生命周期内固定；只设置单项 `BILI_*` 环境变量时会与文件合并，文件更新仍会热重载。
-
-### 每日首次调用
-
-`auth_status` 仅在 `bili_ticket` 缺失或临近过期时刷新当前进程的票据，并返回 `cookie_update` 元数据（`expires_at`），不再返回 Cookie 值，避免票据进入 agent 上下文。写回本地用一条命令：
-
-```bash
-node scripts/cookie.mjs --refresh-ticket
-```
-
-它会读取本地 `cookies.json`、强制刷新票据并写回，输出摘要（登录态、昵称、硬币、`expires_at`），不输出 Cookie 值。写回后 MCP 会按 mtime 热重载；`bili_ticket` 是约 3 天有效的辅助风控票据，刷新失败不影响登录态和只读工具；失败时 `auth_status` 会返回 `cookie_update_error`。
-
-每日运营流程见 [skills/bilibili-ops/SKILL.md](skills/bilibili-ops/SKILL.md)。
-
-详细步骤见 [skills/bilibili-login/SKILL.md](skills/bilibili-login/SKILL.md)。
+每日首次调用 `auth_status` 会刷新 `bili_ticket` 并静默写回 `cookies.json`；它只返回元数据，不返回 Cookie 值。未登录时先调用 `login_qr`。每日运营流程见 [skills/bilibili-ops/SKILL.md](skills/bilibili-ops/SKILL.md)，扫码细节见 [skills/bilibili-login/SKILL.md](skills/bilibili-login/SKILL.md)。
 
 ## Skills
 
@@ -108,9 +81,9 @@ node scripts/cookie.mjs --refresh-ticket
 
 | Skill | 用途 |
 | --- | --- |
-| [`bilibili-login`](skills/bilibili-login/SKILL.md) | agent-browser 扫码或已登录浏览器注入 Cookie，处理 `-101` 未登录 |
+| [`bilibili-login`](skills/bilibili-login/SKILL.md) | 用 `login_qr` / `login_qr_check` 扫码登录（外部 agent-browser），处理未登录 |
 | [`bilibili-video-digest`](skills/bilibili-video-digest/SKILL.md) | 单个视频的理解：元信息、字幕/关键帧选型、返回字段与取帧 |
-| [`bilibili-browser-comment`](skills/bilibili-browser-comment/SKILL.md) | 在浏览器中发布带图评论（MCP 拒绝 API 图片评论） |
+| [`bilibili-browser-comment`](skills/bilibili-browser-comment/SKILL.md) | 浏览器图片评论兜底（API 图片评论异常时用） |
 | [`bilibili-ops`](skills/bilibili-ops/SKILL.md) | 账号自主运营手册：人设、评论风格、互动边界与每日节奏 |
 
 `bilibili-ops` 面向账号自主运营，其余三个面向用户请求；写工具都要传 `confirm: true` 才会真正执行。
@@ -125,7 +98,7 @@ src/server.mjs
   ├─ initialize / tools/list / tools/call / ping
   ├─ Cookie 文件 mtime 检查与热重载
   ├─ 工具参数校验
-  └─ src/tools/index.mjs（48 个工具）
+  └─ src/tools/index.mjs（50 个工具）
         ├─ src/api/*      业务 API 与字段归一化
         ├─ src/core/*     HTTP、WBI、Cookie、配置、错误
         └─ src/media/*    字幕、关键帧、播放流、ffmpeg
@@ -140,9 +113,9 @@ src/server.mjs
 - Cookie 来源：`BILI_COOKIE` 完整头，或 `cookies.json` + 单项环境变量合并。
 - CSRF：写请求使用表单字段 `csrf`（不是 `csrf_token`）。
 - WBI：`wts` + `w_rid`；签名和最终 query 使用同一个编码函数，避免 `%20` / `+` 与 `!'()*` 二次编码不一致。
-- `bili_ticket`：`auth_status` 按需调用 `GenWebTicket` 刷新并只返回元数据；写回本地用 `node scripts/cookie.mjs --refresh-ticket`。
+- `bili_ticket`：每日首次 `auth_status` 调用 `GenWebTicket` 刷新并静默写回本地；只返回元数据。
 - 图片上传：手写 multipart 并显式设置 `Content-Length`；Node `FormData` 的 chunked 编码会被 B站 CSRF 解析拒绝。
-- 评论带图：MCP `post_comment` 只支持文本，`image_paths` 会被拒绝；图片评论用浏览器脚本。
+- 评论带图：`post_comment` 支持 `image_paths`（jpg/png/gif，最多 9 张，单张 <10MB），先上传 BFS 再随 `pictures` 发布；API 路径异常时可改用 `bilibili-browser-comment` 的浏览器兜底。
 - 视频评论的 `Referer` 必须是视频页 URL；用默认首页会被判为低信任请求并进入 `state=17`。
 
 ### 关键接口
@@ -187,11 +160,11 @@ src/server.mjs
 
 ## 工具
 
-### 读取（29）
+### 读取（31）
 
 | 类别 | 工具 |
 |---|---|
-| 账号 | `auth_status`（按需刷新 `bili_ticket`，仅返回元数据） |
+| 账号 | `auth_status`（每日首次静默刷新并写回 `bili_ticket`）、`login_qr`（获取二维码）、`login_qr_check`（检查并写入 Cookie） |
 | 榜单 | `rank_list`、`popular_list`、`weekly_issues`、`weekly_list`、`precious_list` |
 | 视频 | `video_info`、`video_transcript`、`video_frames`（含九宫格）、`danmaku`、`related_videos` |
 | 评论 | `comments`（视频/动态，含楼中楼、state、@成员、置顶 `top_replies`） |
@@ -213,7 +186,7 @@ src/server.mjs
 | `create_favorite_folder` | 创建收藏夹 |
 | `edit_favorite_folder` | 修改收藏夹名称/简介/公开状态 |
 | `delete_favorite_folder` | 删除一个或多个收藏夹 |
-| `post_comment` | 视频/动态**纯文本**评论、楼中楼回复、@、可同时转发动态；带图会被拒绝，改按 `bilibili-browser-comment` skill |
+| `post_comment` | 视频/动态评论、楼中楼回复、@、可带图（`image_paths`，最多 9 张）、可同时转发动态 |
 | `delete_comment` | 删除自己的视频/动态评论；不可撤销 |
 | `delete_dynamic` | 删除自己的动态；不可撤销 |
 | `top_dynamic` | 置顶/取消置顶自己的动态 |
@@ -275,7 +248,7 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 ## 测试
 
 ```bash
-npm test          # 50 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
+npm test          # 62 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
 npm run test:live # 需要有效 Cookie；BILI_TEST_BVID 可选
 npm run verify    # 只读端到端检查；未设置 BILI_TEST_BVID 时跳过视频项
 ```
@@ -349,16 +322,14 @@ git push origin v0.1.0-beta.11
 
 Cookie 等价于账号密码。
 
-- MCP 不读取浏览器、不解密 Cookie 数据库、不做扫码登录。
-- 登录态由外部 skill/脚本写入 `cookies.json`，或通过 `BILI_COOKIE` 提供。
+- MCP 不直接读取你日常浏览器的 Cookie、不解密 Cookie 数据库；扫码登录由 `login_qr` 调用外部 agent-browser 完成。
+- 登录态写入 `cookies.json`，或通过 `BILI_COOKIE` 提供。
 - 不要把 Cookie 写入仓库、README、截图、issue 或提交记录。
-- `cookie.mjs` 默认输出的 Cookie 头是敏感数据；只写本地，不要公开或提交。
 - 配置文件应位于用户目录；POSIX 下尽量使用 0600，Windows 下以用户目录 ACL 为准。
-- 使用 `chrome-devtools` 读取 `nav` 请求时，完整 Cookie 会出现在工具输出/会话记录中；如果记录可能被导出或共享，请退出登录后重新登录或重新生成 Cookie。
 
 ### 图片上传
 
-`post_dynamic` 的 `image_paths` 按设计允许读取本机任意可读图片路径，不限制目录。`post_comment` 的 `image_paths` 会在读取文件前直接拒绝。这是本地特权能力：
+`post_dynamic` 和 `post_comment` 的 `image_paths` 按设计允许读取本机任意可读图片路径，不限制目录。这是本地特权能力：
 
 - 不要在不可信提示、不可信 agent 或远程调用下开放写工具。
 - 只上传你明确知道路径和内容的图片。
@@ -385,11 +356,11 @@ Cookie 等价于账号密码。
 src/
   server.mjs            stdio MCP 入口
   mcp/protocol.mjs      JSON-RPC 结果/工具描述
-  tools/index.mjs       48 个工具 schema + 参数校验
+  tools/index.mjs       50 个工具 schema + 参数校验
   core/                 HTTP、WBI、bili_ticket、Cookie、配置、错误、格式化
   api/                  榜单、视频、互动、关系、收藏、消息、动态
   media/                字幕、关键帧、播放流、ffmpeg
-scripts/                统一 Cookie 过滤/合并、只读验收、图片评论快捷脚本
+scripts/                只读验收、图片评论快捷脚本
 skills/                 4 个 DSH skill（见 Skills 一节）
 dsh/plugin/             DSH 插件入口（把服务器注册到 MCP manager）
 dsh/mcp-bilibili-dev/   本地开发插件包（注册工作区代码）

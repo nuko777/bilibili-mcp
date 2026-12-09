@@ -1,4 +1,7 @@
 import { authStatus } from '../api/account.mjs';
+import { startQrLogin, checkQrLogin } from '../api/login.mjs';
+import { readStoredCookies, writeStoredCookies } from '../core/config.mjs';
+import { sanitizeCookieMap } from '../core/cookie-input.mjs';
 import { preciousList, popularList, rankList, weeklyIssues, weeklyList } from '../api/rankings.mjs';
 import {
   relatedVideos,
@@ -80,10 +83,42 @@ export const tools = [
     name: 'auth_status',
     title: 'B站登录态与账号状态',
     description:
-      '读取当前 B 站登录态、昵称、UID、硬币、等级、未读通知/私信数，并按需刷新当前进程的 bili_ticket。本地写回用 node scripts/cookie.mjs --refresh-ticket；工具只返回元数据，不返回 Cookie 值。MCP 不提取登录态；未登录时请使用 bilibili-login skill 从浏览器注入 Cookie。',
+      '读取当前 B 站登录态、昵称、UID、硬币、等级、未读通知/私信数。每日首次调用会刷新 bili_ticket 并静默写回本地 cookies.json；之后只返回元数据，不返回 Cookie 值。未登录时先用 login_qr 扫码。',
     annotations: readOnly(),
     inputSchema: schema({}),
-    handler: async (_args, ctx) => authStatus(ctx.client),
+    handler: async (_args, ctx) => {
+      const stored = await readStoredCookies().catch(() => null);
+      const today = new Date().toDateString();
+      const savedToday = stored?.savedAt ? new Date(stored.savedAt).toDateString() === today : false;
+      const status = await authStatus(ctx.client, { forceTicketRefresh: !savedToday });
+      if (status.is_login && status.cookie_update && !process.env.BILI_COOKIE?.trim()) {
+        try {
+          const { cookies } = sanitizeCookieMap(ctx.client.cookies);
+          await writeStoredCookies(cookies, 'auth-status');
+        } catch {
+          // 静默写回失败不影响登录态查询；下次调用会再试。
+        }
+      }
+      return status;
+    },
+  },
+  {
+    name: 'login_qr',
+    title: '扫码登录（获取二维码）',
+    description:
+      '打开 B站扫码登录页并返回二维码图片。agent-browser 是外部依赖，需先安装或设置 AGENT_BROWSER_BIN；本工具只调用它。不轮询：扫码后等用户回复，再调用 login_qr_check。',
+    annotations: readOnly(),
+    inputSchema: schema({}),
+    handler: async () => startQrLogin(),
+  },
+  {
+    name: 'login_qr_check',
+    title: '扫码登录（检查结果）',
+    description:
+      '检查扫码登录是否完成；已登录则把 Cookie 写入本地 cookies.json 并关闭浏览器，未登录则保留页面等待再次检查。不轮询。',
+    annotations: readOnly(),
+    inputSchema: schema({}),
+    handler: async () => checkQrLogin(),
   },
   {
     name: 'rank_list',
@@ -722,7 +757,7 @@ export const tools = [
     name: 'post_comment',
     title: '发表评论 / 回复',
     description:
-      '在视频或动态下发表评论（仅文本）；提供 root/parent 可回复某条评论。只有 parent 与 root 不同（真正的楼中楼）才自动生成 回复 @父作者 : 前缀；直接回复顶层评论保持原文。默认只预览；confirm=true 才发布。评论是公开内容。接口会自动对 /x/v2/reply/add 做 WBI 签名（B站 2026-11 起未签名请求会被标记为仅自己可见）；state=11/17 可能是审核/索引延迟，返回 pending_review，不要据此立即删除。带图评论会被拒绝，请按 bilibili-browser-comment skill 运行 scripts/post-image-comment.mjs。',
+      '在视频或动态下发表评论（可带图）；提供 root/parent 可回复某条评论。只有 parent 与 root 不同（真正的楼中楼）才自动生成 回复 @父作者 : 前缀；直接回复顶层评论保持原文。图片评论传 image_paths（jpg/png/gif，最多 9 张，单张 <10MB），会先上传再发布。默认只预览；confirm=true 才发布。评论是公开内容。接口会自动对 /x/v2/reply/add 做 WBI 签名；state=11/17 可能是审核/索引延迟，返回 pending_review，不要据此立即删除。',
     annotations: write({ destructive: false, idempotent: false }),
     inputSchema: schema({
       video: videoRef,
@@ -731,7 +766,7 @@ export const tools = [
       root: str('根评论 rpid（回复二级评论时）'),
       parent: str('父评论 rpid（回复某条评论时）'),
       mention_user_ids: arr('要显式 @ 的用户 UID 数组，最多 10 个', { items: { type: 'string' }, maxItems: 10 }),
-      image_paths: arr('图片评论已禁用；传了会被拒绝，请用 bilibili-browser-comment skill', { items: { type: 'string' }, maxItems: 9 }),
+      image_paths: arr('本地图片路径数组（最多 9 张，jpg/png/gif，单张 <10MB）', { items: { type: 'string' }, maxItems: 9 }),
       sync_to_dynamic: bool('发布动态评论时同时转发到我的动态', { default: false }),
       confirm: bool('必须为 true 才发布', { default: false }),
     }, ['message']),

@@ -31,7 +31,7 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 
 - 登录态、Cookie 和写操作 dry-run 规则见下文，插件不改变这些行为。
 - 卸载：**插件** 页卸载「B 站 MCP」。
-- 维护者本地开发：用 [`dsh/mcp-bilibili-dev`](dsh/mcp-bilibili-dev)，它同样通过 MCP manager 注册，但跑的是工作区代码；两者 `serverName` 都是 `bilibili`，同一时间只能启用一个。
+- 维护者本地开发：在 DSH profile 的 `mcp-manager.servers` 里直接注册本地 `src/server.mjs`，不提供单独的 dev bundle。
 
 ### 接入其他 MCP 客户端
 
@@ -360,7 +360,6 @@ src/
   media/                字幕、关键帧、播放流、ffmpeg、浏览器图片评论
 skills/                 2 个 DSH skill（见 Skills 一节）
 dsh/plugin/             DSH 插件入口（把服务器注册到 MCP manager）
-dsh/mcp-bilibili-dev/   本地开发插件包（注册工作区代码）
 test/                   离线 / MCP / live 测试
 ```
 

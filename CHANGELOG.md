@@ -8,6 +8,7 @@
 - agent-browser 子进程封装统一到 `src/core/agent-browser.mjs`，login 和图片评论共用
 - 图片上传辅助移到 `src/media/image-upload.mjs`；config/paths 清理
 - 新增图片评论 runner 单测（60 项）
+- 移除 `dsh/mcp-bilibili-dev`；本地开发改为在 profile 的 `mcp-manager.servers` 直接注册 `src/server.mjs`
 
 ## 0.1.0-beta.12 — 2026-12-09
 

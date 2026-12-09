@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "Bilibili MCP (local dev)",
-    "description": "Runs the bilibili-mcp checkout on this machine (node src/server.mjs) as a stdio MCP server, so its tools are available as mcp__bilibili__*. It logs in through login_qr and reuses the saved cookies; write tools stay dry-run until confirm=true. Reload the connection after editing server code."
-  }
-}

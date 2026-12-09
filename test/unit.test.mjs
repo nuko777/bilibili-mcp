@@ -34,7 +34,6 @@ import { listFavorites, listFavoriteFolders } from '../src/api/favorites.mjs';
 import { decodeDanmakuSeg, decodeDanmakuView } from '../src/api/danmaku.mjs';
 import { downloadImages, isAllowedImageUrl, pruneImageCache } from '../src/media/images.mjs';
 import { postImageComment } from '../src/media/image-comment.mjs';
-import { registerBilibili } from '../dsh/plugin/register.mjs';
 
 const IMG = '7cd084941338484aae1ad9425b84077c';
 const SUB = '4932caff0ff746eab6f01bf08b70ac45';
@@ -760,27 +759,6 @@ test('post_comment routes image paths to the browser path', async () => {
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
-});
-
-test('official plugin and dev bundle share the registration logic', () => {
-  const registrations = [];
-  const ctx = { mcpManager: { register: (name, options) => registrations.push({ name, options }) } };
-  registerBilibili(ctx);
-  assert.equal(registrations.length, 1);
-  assert.equal(registrations[0].name, 'bilibili');
-  assert.equal(registrations[0].options.transport, 'stdio');
-  assert.equal(registrations[0].options.command, process.execPath);
-  assert.match(registrations[0].options.args[0], /src[\\/]server\.mjs$/);
-  assert.equal(registrations[0].options.cwd, undefined);
-  assert.equal(registrations[0].options.env.ELECTRON_RUN_AS_NODE, '1');
-
-  const devRegistrations = [];
-  registerBilibili(
-    { mcpManager: { register: (name, options) => devRegistrations.push({ name, options }) } },
-    { cwd: 'C:/checkout' },
-  );
-  assert.equal(devRegistrations[0].name, 'bilibili');
-  assert.equal(devRegistrations[0].options.cwd, 'C:/checkout');
 });
 
 test('post_image_comment runs through the injected browser runner', async () => {

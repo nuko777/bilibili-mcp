@@ -790,7 +790,7 @@ export const tools = [
     name: 'post_image_comment',
     title: '发表图片评论（浏览器）',
     description:
-      '通过 agent-browser 浏览器路径发布带图评论，内部运行 scripts/post-image-comment.mjs。agent-browser 是外部依赖，需先安装或设置 AGENT_BROWSER_BIN。API 图片评论会被 B站隐藏，因此图片评论请用本工具。默认只预览；confirm=true 才发布。',
+      '通过 agent-browser 浏览器路径发布带图评论，内部运行 src/media/post-image-comment.mjs。agent-browser 是外部依赖，需先安装或设置 AGENT_BROWSER_BIN。API 图片评论会被 B站隐藏，因此图片评论请用本工具。默认只预览；confirm=true 才发布。',
     annotations: write({ destructive: false, idempotent: false }),
     inputSchema: schema({
       video: videoRef,

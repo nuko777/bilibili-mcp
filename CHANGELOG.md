@@ -8,6 +8,7 @@
 - 移除 `bilibili-login` / `bilibili-browser-comment` skill，登录和图片评论改由 MCP 工具完成
 - 新增 `post_image_comment`：内部调用 agent-browser 浏览器脚本发布图片评论；`post_comment` 继续拒绝 `image_paths`（API 图片评论会被隐藏）
 - 重命名 `bilibili-video-digest` → `bilibili-video-analysis`
+- 图片评论脚本移动到 `src/media/post-image-comment.mjs`，删除 `scripts/`（含 `verify.mjs`）
 
 ## 0.1.0-beta.11 — 2026-12-09
 

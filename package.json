@@ -18,7 +18,6 @@
   "author": "nuko777",
   "files": [
     "src/",
-    "scripts/",
     "skills/",
     "dsh/plugin/",
     "README.md",
@@ -44,10 +43,9 @@
   "scripts": {
     "start": "node src/server.mjs",
     "status": "node src/cli.mjs status",
-    "post-image-comment": "node scripts/post-image-comment.mjs",
+    "post-image-comment": "node src/media/post-image-comment.mjs",
     "test": "node --test test/unit.test.mjs test/mcp.test.mjs",
-    "test:live": "node --test test/live.test.mjs",
-    "verify": "node scripts/verify.mjs"
+    "test:live": "node --test test/live.test.mjs"
   },
   "keywords": [
     "bilibili",

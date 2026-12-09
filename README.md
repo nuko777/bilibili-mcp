@@ -185,7 +185,7 @@ src/server.mjs
 | `edit_favorite_folder` | 修改收藏夹名称/简介/公开状态 |
 | `delete_favorite_folder` | 删除一个或多个收藏夹 |
 | `post_comment` | 视频/动态纯文本评论、楼中楼回复、@、可同时转发动态；带图请用 `post_image_comment` |
-| `post_image_comment` | 浏览器路径发布图片评论（内部运行 `scripts/post-image-comment.mjs`，需要 agent-browser） |
+| `post_image_comment` | 浏览器路径发布图片评论（内部运行 `src/media/post-image-comment.mjs`，需要 agent-browser） |
 | `delete_comment` | 删除自己的视频/动态评论；不可撤销 |
 | `delete_dynamic` | 删除自己的动态；不可撤销 |
 | `top_dynamic` | 置顶/取消置顶自己的动态 |
@@ -239,7 +239,7 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 | `BILI_CONFIG_DIR` | Cookie 配置目录 |
 | `BILI_CACHE_DIR` | 缓存目录（关键帧、`images/` 图片） |
 | `BILI_FFMPEG` | ffmpeg 可执行文件路径 |
-| `BILI_TEST_BVID` | 可选：`test:live` / `verify` 使用的测试视频 |
+| `BILI_TEST_BVID` | 可选：`test:live` 使用的测试视频 |
 | `BILI_LIVE_TEST` / `BILI_LIVE_WRITE` | 开启真实网络测试 / 可逆写测试 |
 
 图片缓存在 `BILI_CACHE_DIR/images`，按 7 天、最多 500 张 / 200MB 惰性淘汰（只删缓存，不影响已返回的路径）。
@@ -249,7 +249,6 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 ```bash
 npm test          # 62 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
 npm run test:live # 需要有效 Cookie；BILI_TEST_BVID 可选
-npm run verify    # 只读端到端检查；未设置 BILI_TEST_BVID 时跳过视频项
 ```
 
 真实写测试默认关闭，避免误操作：
@@ -358,9 +357,8 @@ src/
   tools/index.mjs       51 个工具 schema + 参数校验
   core/                 HTTP、WBI、bili_ticket、Cookie、配置、错误、格式化
   api/                  榜单、视频、互动、关系、收藏、消息、动态
-  media/                字幕、关键帧、播放流、ffmpeg
-scripts/                只读验收、图片评论快捷脚本
-skills/                 4 个 DSH skill（见 Skills 一节）
+  media/                字幕、关键帧、播放流、ffmpeg、图片评论脚本
+skills/                 2 个 DSH skill（见 Skills 一节）
 dsh/plugin/             DSH 插件入口（把服务器注册到 MCP manager）
 dsh/mcp-bilibili-dev/   本地开发插件包（注册工作区代码）
 test/                   离线 / MCP / live 测试

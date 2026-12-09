@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { BiliError } from '../core/errors.mjs';
 import { resolveAgentBrowserBinary } from './login.mjs';
 
-const SCRIPT_PATH = fileURLToPath(new URL('../../scripts/post-image-comment.mjs', import.meta.url));
+const SCRIPT_PATH = fileURLToPath(new URL('../media/post-image-comment.mjs', import.meta.url));
 
 /**
  * Publish an image comment through the external agent-browser script.

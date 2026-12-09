@@ -6,7 +6,7 @@
 - `auth_status` 每日首次静默刷新 `bili_ticket` 并写回本地 Cookie；登录提示改为扫码流程
 - 移除 `scripts/cookie.mjs` 与 `cookie` npm script，登录入口统一为扫码工具
 - 移除 `bilibili-login` / `bilibili-browser-comment` skill，登录和图片评论改由 MCP 工具完成
-- 新增 `post_image_comment`：内部调用 agent-browser 浏览器脚本发布图片评论；`post_comment` 继续拒绝 `image_paths`（API 图片评论会被隐藏）
+- `post_comment` 带 `image_paths` 时自动路由到 agent-browser 浏览器脚本（仅顶层、1 张）；纯文本仍走 API，不再单独暴露图片评论工具
 - 重命名 `bilibili-video-digest` → `bilibili-video-analysis`
 - 图片评论脚本移动到 `src/media/post-image-comment.mjs`，删除 `scripts/`（含 `verify.mjs`）
 

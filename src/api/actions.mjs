@@ -461,7 +461,7 @@ export async function postComment(
   if (paths.length) {
     throw new BiliError('API 图片评论会被 B 站隐藏', {
       code: -400,
-      hint: '请使用 post_image_comment（浏览器路径）发布带图评论。',
+      hint: '请通过 post_comment 的 image_paths 发布带图评论（自动走浏览器路径）。',
     });
   }
   const mentionIds = normalizeMentionIds(mentionUserIds);

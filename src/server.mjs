@@ -19,7 +19,7 @@ import {
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const READ_TOOLS = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name);
 const WRITE_TOOLS = tools.filter((tool) => !tool.annotations?.readOnlyHint).map((tool) => tool.name);
-const INSTRUCTIONS = `B站 MCP（${tools.length} 个工具）。未登录时先用 login_qr 获取二维码，扫码后 login_qr_check 检查并写入本地 Cookie；图片评论用 post_image_comment。agent-browser 是外部依赖，本 server 不内置浏览器。
+const INSTRUCTIONS = `B站 MCP（${tools.length} 个工具）。未登录时先用 login_qr 获取二维码，扫码后 login_qr_check 检查并写入本地 Cookie；图片评论用 post_comment 的 image_paths（自动走浏览器）。agent-browser 是外部依赖，本 server 不内置浏览器。
 读取类：${READ_TOOLS.join(' / ')}。
 写入类：${WRITE_TOOLS.join(' / ')}。
 写入类工具默认 dry-run；只有 confirm=true 才会真正执行。投币不可撤销，发布评论/动态/私信是公开行为，执行前先向用户确认内容。

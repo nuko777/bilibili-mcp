@@ -758,7 +758,7 @@ export const tools = [
     name: 'post_comment',
     title: '发表评论 / 回复',
     description:
-      '在视频或动态下发表纯文本评论；提供 root/parent 可回复某条评论。只有 parent 与 root 不同（真正的楼中楼）才自动生成 回复 @父作者 : 前缀；直接回复顶层评论保持原文。API 图片评论会被 B 站隐藏，带图请用 post_image_comment（浏览器路径）。默认只预览；confirm=true 才发布。评论是公开内容。接口会自动对 /x/v2/reply/add 做 WBI 签名；state=11/17 可能是审核/索引延迟，返回 pending_review，不要据此立即删除。',
+      '在视频或动态下发表评论；纯文本走 API，提供 image_paths 时自动走 agent-browser 浏览器路径（仅顶层、1 张图）。提供 root/parent 可回复某条评论。只有 parent 与 root 不同（真正的楼中楼）才自动生成 回复 @父作者 : 前缀；直接回复顶层评论保持原文。默认只预览；confirm=true 才发布。评论是公开内容。接口会自动对 /x/v2/reply/add 做 WBI 签名；state=11/17 可能是审核/索引延迟，返回 pending_review，不要据此立即删除。',
     annotations: write({ destructive: false, idempotent: false }),
     inputSchema: schema({
       video: videoRef,
@@ -767,12 +767,27 @@ export const tools = [
       root: str('根评论 rpid（回复二级评论时）'),
       parent: str('父评论 rpid（回复某条评论时）'),
       mention_user_ids: arr('要显式 @ 的用户 UID 数组，最多 10 个', { items: { type: 'string' }, maxItems: 10 }),
-      image_paths: arr('图片评论请用 post_image_comment；此参数会被拒绝', { items: { type: 'string' }, maxItems: 9 }),
+      image_paths: arr('提供时自动走浏览器路径（仅顶层、1 张图，jpg/png/gif）', { items: { type: 'string' }, maxItems: 1 }),
       sync_to_dynamic: bool('发布动态评论时同时转发到我的动态', { default: false }),
       confirm: bool('必须为 true 才发布', { default: false }),
     }, ['message']),
     handler: async (args, ctx) => {
       if (!args.video && !args.dynamic_id) throw new Error('需要提供 video 或 dynamic_id');
+      if (args.video && args.dynamic_id) throw new Error('video 与 dynamic_id 只能提供其中一个');
+      const imagePaths = args.image_paths || [];
+      if (imagePaths.length) {
+        if (args.root || args.parent) throw new Error('带图评论只支持顶层评论');
+        if (imagePaths.length > 1) throw new Error('带图评论一次只支持 1 张图片');
+        if ((args.mention_user_ids || []).length) throw new Error('带图评论暂不支持 mention_user_ids');
+        if (args.sync_to_dynamic) throw new Error('带图评论暂不支持 sync_to_dynamic');
+        return postImageComment({
+          video: args.video,
+          dynamicId: args.dynamic_id,
+          imagePath: imagePaths[0],
+          message: args.message,
+          confirm: args.confirm === true,
+        });
+      }
       return postComment(ctx.client, {
         bvid: args.video,
         message: args.message,
@@ -780,32 +795,7 @@ export const tools = [
         root: args.root,
         parent: args.parent,
         mentionUserIds: args.mention_user_ids || [],
-        imagePaths: args.image_paths || [],
         syncToDynamic: args.sync_to_dynamic === true,
-        confirm: args.confirm === true,
-      });
-    },
-  },
-  {
-    name: 'post_image_comment',
-    title: '发表图片评论（浏览器）',
-    description:
-      '通过 agent-browser 浏览器路径发布带图评论，内部运行 src/media/post-image-comment.mjs。agent-browser 是外部依赖，需先安装或设置 AGENT_BROWSER_BIN。API 图片评论会被 B站隐藏，因此图片评论请用本工具。默认只预览；confirm=true 才发布。',
-    annotations: write({ destructive: false, idempotent: false }),
-    inputSchema: schema({
-      video: videoRef,
-      dynamic_id: str('动态 ID；与 video 二选一'),
-      image_path: str('本地图片路径（jpg/png/gif，单张建议 <20MB）'),
-      message: str('评论内容，最多 1000 字', { minLength: 1, maxLength: 1000 }),
-      confirm: bool('必须为 true 才发布', { default: false }),
-    }, ['image_path', 'message']),
-    handler: async (args) => {
-      if (!args.video && !args.dynamic_id) throw new Error('需要提供 video 或 dynamic_id');
-      return postImageComment({
-        video: args.video,
-        dynamicId: args.dynamic_id,
-        imagePath: args.image_path,
-        message: args.message,
         confirm: args.confirm === true,
       });
     },

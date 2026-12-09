@@ -43,7 +43,6 @@
   "scripts": {
     "start": "node src/server.mjs",
     "status": "node src/cli.mjs status",
-    "post-image-comment": "node src/media/post-image-comment.mjs",
     "test": "node --test test/unit.test.mjs test/mcp.test.mjs",
     "test:live": "node --test test/live.test.mjs"
   },

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildQuery, extractWbiKeys, getMixinKey, signParams } from '../src/core/wbi.mjs';
 import { normalizeCookieObjects, parseCookieHeader, serializeCookies, missingLoginCookies } from '../src/core/cookies.mjs';
-import { parseAgentBrowserCookies, parseCookiePayload } from '../src/core/cookie-input.mjs';
+import { parseAgentBrowserCookies } from '../src/core/cookie-input.mjs';
 import { authStatus } from '../src/api/account.mjs';
 import { dynamicFeed, normalizeDynamic } from '../src/api/dynamics.mjs';
 import { parseMessageContent } from '../src/api/messages.mjs';
@@ -1341,52 +1341,6 @@ test('agent-browser cookie export filters unsafe values', () => {
   assert.ok(skipped.some((item) => item.name === 'bad name' && item.reason === 'invalid_name'));
   assert.ok(skipped.some((item) => item.name === 'empty' && item.reason === 'empty_value'));
   assert.ok(skipped.some((item) => item.reason === 'malformed' && item.line > 0));
-});
-
-test('cookie payload accepts canonical JSON and filters unsafe values', () => {
-  const raw = JSON.stringify({
-    version: 1,
-    savedAt: '2026-11-13T00:00:00.000Z',
-    source: 'file',
-    cookies: {
-      SESSDATA: 'session',
-      bili_jct: 'csrf',
-      bmg_af_sc: '{"none":1}',
-    },
-  });
-  const result = parseCookiePayload(raw);
-  assert.equal(result.format, 'json');
-  assert.equal(result.cookies.SESSDATA, 'session');
-  assert.equal(result.cookies.bili_jct, 'csrf');
-  assert.equal(result.cookies.bmg_af_sc, undefined);
-  assert.deepEqual(result.skipped.map((item) => item.name), ['bmg_af_sc']);
-});
-
-test('cookie payload rejects flat maps and full auth_status envelopes', () => {
-  assert.throws(() => parseCookiePayload('{"SESSDATA":"session"}'), /cookies/);
-  assert.throws(
-    () => parseCookiePayload(JSON.stringify({
-      is_login: true,
-      cookie_update: { cookies: { SESSDATA: 'session' } },
-    })),
-    /cookies/,
-  );
-});
-
-test('cookie payload detects header and agent-browser line formats', () => {
-  const header = parseCookiePayload('SESSDATA=session; bili_jct=csrf');
-  assert.equal(header.format, 'header');
-  assert.equal(header.cookies.bili_jct, 'csrf');
-
-  const prefixed = parseCookiePayload('Cookie: SESSDATA=session; bili_jct=csrf');
-  assert.equal(prefixed.cookies.SESSDATA, 'session');
-  assert.equal(prefixed.cookies.bili_jct, 'csrf');
-
-  const lines = parseCookiePayload('SESSDATA=session\r\nbili_jct=csrf\r\nbmg_af_sc={"x":1}\r\n');
-  assert.equal(lines.format, 'lines');
-  assert.equal(lines.cookies.SESSDATA, 'session');
-  assert.equal(lines.cookies.bmg_af_sc, undefined);
-  assert.ok(lines.skipped.some((item) => item.name === 'bmg_af_sc'));
 });
 
 test('image downloads are restricted to B站 https CDN hosts', () => {

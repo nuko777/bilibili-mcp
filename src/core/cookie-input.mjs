@@ -1,38 +1,5 @@
-import { parseCookieHeader } from './cookies.mjs';
-
 const MAX_COOKIE_LENGTH = 8192;
 const UNSAFE_COOKIE_VALUE = /["{};,\\\s\x00-\x1f\x7f]/;
-
-export function normalizeCookieMap(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error('Cookie 输入必须是对象或 Cookie 请求头字符串');
-  }
-  const cookies = {};
-  for (const [name, value] of Object.entries(input)) {
-    if (!/^[A-Za-z0-9_]+$/.test(name) || name.length > 64) continue;
-    if (value === undefined || value === null) continue;
-    const text = String(value);
-    if (!text || text.length > MAX_COOKIE_LENGTH) continue;
-    cookies[name] = text;
-  }
-  return cookies;
-}
-
-export function parseCookieInput(raw) {
-  const trimmed = String(raw || '').trim();
-  if (!trimmed) throw new Error('Cookie 输入为空');
-  if (trimmed.startsWith('{')) {
-    let parsed;
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      throw new Error('Cookie JSON 格式错误');
-    }
-    if (parsed && typeof parsed === 'object' && parsed.cookies) return normalizeCookieMap(parsed.cookies);
-    return normalizeCookieMap(parsed);
-  }
-  return normalizeCookieMap(parseCookieHeader(trimmed));
-}
 
 /**
  * Normalize a cookie map and drop values that would break a Cookie header.
@@ -65,44 +32,6 @@ export function sanitizeCookieMap(input) {
     cookies[name] = value;
   }
   return { cookies, skipped };
-}
-
-/**
- * Cookie input parser used by the login tooling.
- *
- * Supported inputs:
- * - canonical JSON `{ "cookies": { ... } }` (cookies.json has this shape);
- * - a Cookie header string;
- * - agent-browser `cookies get` line output (one name=value per line).
- */
-export function parseCookiePayload(raw) {
-  const text = String(raw || '').trim().replace(/^cookie:\s*/i, '');
-  if (!text) throw new Error('Cookie 输入为空');
-  if (text.startsWith('{')) {
-    let parsed;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new Error('Cookie JSON 格式错误');
-    }
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('Cookie JSON 必须是对象');
-    }
-    if (!parsed.cookies || typeof parsed.cookies !== 'object' || Array.isArray(parsed.cookies)) {
-      throw new Error('JSON 必须是 { "cookies": { ... } }；请传 cookies.json，或自己包一层 { cookies: ... }');
-    }
-    const { cookies, skipped } = sanitizeCookieMap(parsed.cookies);
-    return { cookies, skipped, format: 'json' };
-  }
-
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (lines.length > 1 && lines.every((line) => line.includes('=')) && !text.includes('; ')) {
-    const { cookies, skipped } = parseAgentBrowserCookies(text);
-    return { cookies, skipped, format: 'lines' };
-  }
-
-  const { cookies, skipped } = sanitizeCookieMap(parseCookieHeader(text));
-  return { cookies, skipped, format: 'header' };
 }
 
 /**

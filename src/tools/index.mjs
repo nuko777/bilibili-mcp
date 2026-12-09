@@ -1,6 +1,6 @@
 import { authStatus } from '../api/account.mjs';
 import { startQrLogin, checkQrLogin } from '../api/login.mjs';
-import { postImageComment } from '../api/image-comment.mjs';
+import { postImageComment } from '../media/image-comment.mjs';
 import { readStoredCookies, writeStoredCookies } from '../core/config.mjs';
 import { sanitizeCookieMap } from '../core/cookie-input.mjs';
 import { preciousList, popularList, rankList, weeklyIssues, weeklyList } from '../api/rankings.mjs';
@@ -777,7 +777,6 @@ export const tools = [
       const imagePaths = args.image_paths || [];
       if (imagePaths.length) {
         if (args.root || args.parent) throw new Error('带图评论只支持顶层评论');
-        if (imagePaths.length > 1) throw new Error('带图评论一次只支持 1 张图片');
         if ((args.mention_user_ids || []).length) throw new Error('带图评论暂不支持 mention_user_ids');
         if (args.sync_to_dynamic) throw new Error('带图评论暂不支持 sync_to_dynamic');
         return postImageComment({

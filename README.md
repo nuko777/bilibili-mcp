@@ -8,10 +8,10 @@
 
 - Node.js >= 20.10（推荐 24），**零运行时依赖**
 - stdio JSON-RPC 2.0，可直接接入 DSH、Claude Desktop、其他 MCP 客户端
-- 29 个只读工具 + 19 个写工具
+- 31 个只读工具 + 19 个写工具（50）
 - 支持排行榜、热门、每周必看、视频信息/字幕/关键帧/九宫格/弹幕、评论、搜索、用户、关注、收藏夹管理、通知、私信、动态流
 - 写操作默认 dry-run，只有 `confirm=true` 才执行
-- 登录态由外部 skill/脚本注入，MCP 本身不读取浏览器、不解密 Cookie 数据库
+- 登录态用 login_qr 扫码（外部 agent-browser），MCP 不直接读取日常浏览器 Cookie
 
 > 本项目是个人向工具，不是 B 站官方 SDK。接口可能随 B 站调整而变化；使用前请阅读下方 [安全说明](#安全)。
 
@@ -25,7 +25,7 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 
 1. DSH → **插件** → **添加插件** → **安装第三方插件**
 2. 输入 `@lobo777/bilibili-mcp`（也可以写 `@lobo777/bilibili-mcp@beta`），点安装
-3. **插件** 页出现「B 站 MCP」后，工具以 `mcp__bilibili__*` 出现（48 个：29 读 + 19 写）
+3. **插件** 页出现「B 站 MCP」后，工具以 `mcp__bilibili__*` 出现（50 个：31 读 + 19 写）
 
 插件把包里自带的 `src/server.mjs` 注册给 DSH 的 MCP manager，运行的就是安装到 profile 里的这个版本，不需要额外安装或下载。
 
@@ -53,7 +53,7 @@ DSH 里按包名安装即可，不用克隆仓库、不用全局安装，也不�
 ```bash
 git clone https://github.com/nuko777/bilibili-mcp.git
 cd bilibili-mcp
-npm test          # 62 个离线测试，不需要登录
+npm test          # 59 个离线测试，不需要登录
 npm start         # 启动 stdio MCP Server
 ```
 
@@ -84,7 +84,7 @@ Cookie 文件位置：
 | [`bilibili-video-analysis`](skills/bilibili-video-analysis/SKILL.md) | 单个视频的理解：元信息、字幕/关键帧选型、返回字段与取帧 |
 | [`bilibili-ops`](skills/bilibili-ops/SKILL.md) | 账号自主运营手册：人设、评论风格、互动边界与每日节奏 |
 
-`bilibili-ops` 面向账号自主运营，其余三个面向用户请求；写工具都要传 `confirm: true` 才会真正执行。
+`bilibili-ops` 面向账号自主运营，`bilibili-video-analysis` 面向用户请求；写工具都要传 `confirm: true` 才会真正执行。
 
 ## 架构与实现
 
@@ -104,7 +104,7 @@ src/server.mjs
 
 - 零运行时依赖，单进程 stdio 接入。
 - 写工具默认 dry-run；`confirm=true` 才发写请求；非 GET 请求默认不自动重试。
-- Cookie 由外部 skill/脚本注入，MCP 不读取浏览器、不解密 Cookie 数据库。
+- Cookie 由 `login_qr` 扫码登录写入，MCP 不直接读取日常浏览器 Cookie。
 
 ### 认证与签名
 
@@ -246,7 +246,7 @@ mcp__bilibili__post_comment {"dynamic_id": "1261344079956934665", "message": "�
 ## 测试
 
 ```bash
-npm test          # 62 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
+npm test          # 59 个离线测试（WBI、Cookie、参数校验、MCP 协议等）
 npm run test:live # 需要有效 Cookie；BILI_TEST_BVID 可选
 ```
 
@@ -330,8 +330,9 @@ Cookie 等价于账号密码。
 
 - 不要在不可信提示、不可信 agent 或远程调用下开放写工具。
 - 只上传你明确知道路径和内容的图片。
-- 服务端会校验扩展名、文件签名（PNG/JPEG/GIF）、单图 10MB、单次总量 25MB，并清洗 multipart 文件名；这些检查不限制目录。
-- 上传成功后图片会进入 B站 BFS，属于公开内容的一部分。
+- `post_dynamic` 会校验扩展名、文件签名（PNG/JPEG/GIF）、单图 10MB、单次总量 25MB，并清洗 multipart 文件名。
+- `post_comment` 带图走浏览器脚本，只校验扩展名和单图 20MB，不校验文件签名；图片会上传到 B站 BFS。
+- 这些检查都不限制目录；上传成功后图片属于公开内容的一部分。
 
 ### 网络与数据
 
@@ -356,7 +357,7 @@ src/
   tools/index.mjs       50 个工具 schema + 参数校验
   core/                 HTTP、WBI、bili_ticket、Cookie、配置、错误、格式化
   api/                  榜单、视频、互动、关系、收藏、消息、动态
-  media/                字幕、关键帧、播放流、ffmpeg、图片评论脚本
+  media/                字幕、关键帧、播放流、ffmpeg、浏览器图片评论
 skills/                 2 个 DSH skill（见 Skills 一节）
 dsh/plugin/             DSH 插件入口（把服务器注册到 MCP manager）
 dsh/mcp-bilibili-dev/   本地开发插件包（注册工作区代码）

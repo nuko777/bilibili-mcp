@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- 图片评论从独立 CLI 整合为 `src/media/image-comment.mjs` 内部模块，`post_comment` 直接调用，不再启动子进程
+- 删除 `src/api/image-comment.mjs`，agent-browser 解析移到 `src/core/agent-browser.mjs`
+- 页面脚本抽到 `src/media/page-scripts/bili-image-comment.js`；清理死 Cookie 解析器和 3 个相关测试
+
 ## 0.1.0-beta.12 — 2026-12-09
 
 - 新增 `login_qr` / `login_qr_check`：通过外部 agent-browser 扫码登录，二维码在对话中展示，不轮询；登录成功后写入 `cookies.json`（50 个工具）

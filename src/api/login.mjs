@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -8,35 +7,12 @@ import { findFfmpeg } from '../media/ffmpeg.mjs';
 import { parseAgentBrowserCookies } from '../core/cookie-input.mjs';
 import { missingLoginCookies } from '../core/cookies.mjs';
 import { writeStoredCookies } from '../core/config.mjs';
+import { resolveAgentBrowserBinary } from '../core/agent-browser.mjs';
 
 const LOGIN_URL = 'https://passport.bilibili.com/login';
 const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav';
 const AGENT_BROWSER_HINT =
   'agent-browser 是外部依赖：先 npm i -g agent-browser，或把 AGENT_BROWSER_BIN 指向可执行文件。本工具只调用它，不内置浏览器。';
-
-export function resolveAgentBrowserBinary() {
-  const configured = process.env.AGENT_BROWSER_BIN;
-  if (configured && configured.trim()) return configured.trim();
-  if (process.platform === 'win32') {
-    const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
-    const exe = `agent-browser-win32-${arch}.exe`;
-    const candidates = [];
-    for (const dir of String(process.env.PATH || '').split(path.delimiter).filter(Boolean)) {
-      candidates.push(path.join(dir, exe));
-      candidates.push(path.join(dir, 'node_modules', 'agent-browser', 'bin', exe));
-    }
-    if (process.env.APPDATA) {
-      candidates.push(path.join(process.env.APPDATA, 'npm', 'node_modules', 'agent-browser', 'bin', exe));
-    }
-    if (process.env.LOCALAPPDATA) {
-      candidates.push(path.join(process.env.LOCALAPPDATA, 'npm', 'node_modules', 'agent-browser', 'bin', exe));
-    }
-    for (const candidate of candidates) {
-      if (fsSync.existsSync(candidate)) return candidate;
-    }
-  }
-  return 'agent-browser';
-}
 
 function runAgentBrowser(args, { timeoutMs = 120_000 } = {}) {
   const bin = resolveAgentBrowserBinary();
@@ -119,16 +95,27 @@ export async function startQrLogin() {
 export async function checkQrLogin() {
   await runAgentBrowser(['open', NAV_URL], { timeoutMs: 90_000 });
   const { stdout } = await runAgentBrowser(['eval', 'document.body.innerText'], { timeoutMs: 30_000 });
-  let pageText = stdout.trim();
+  let parsed;
   try {
-    pageText = JSON.parse(pageText);
+    parsed = JSON.parse(stdout.trim());
   } catch {
-    // keep raw text
+    throw new BiliError('无法读取登录状态', {
+      code: -400,
+      hint: '页面可能还没加载完，稍后重试；如果浏览器已关闭，重新获取二维码。',
+    });
   }
-  let nav;
-  try {
-    nav = JSON.parse(String(pageText));
-  } catch {
+  let nav = parsed;
+  if (typeof nav === 'string') {
+    try {
+      nav = JSON.parse(nav);
+    } catch {
+      throw new BiliError('无法读取登录状态', {
+        code: -400,
+        hint: '页面可能还没加载完，稍后重试；如果浏览器已关闭，重新获取二维码。',
+      });
+    }
+  }
+  if (!nav || typeof nav !== 'object') {
     throw new BiliError('无法读取登录状态', {
       code: -400,
       hint: '页面可能还没加载完，稍后重试；如果浏览器已关闭，重新获取二维码。',

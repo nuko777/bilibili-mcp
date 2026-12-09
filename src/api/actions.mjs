@@ -451,19 +451,12 @@ async function resolveMentionUsers(client, mentionIds) {
 
 export async function postComment(
   client,
-  { bvid, aid, message, root, parent, dynamicId, imagePaths = [], mentionUserIds = [], syncToDynamic = false, confirm = false } = {},
+  { bvid, aid, message, root, parent, dynamicId, mentionUserIds = [], syncToDynamic = false, confirm = false } = {},
 ) {
   client.requireLogin();
   const text = String(message ?? '').trim();
   if (!text) throw new BiliError('评论内容不能为空', { code: -400 });
   if (text.length > 1000) throw new BiliError('评论内容过长（最多 1000 字）', { code: -400 });
-  const paths = Array.isArray(imagePaths) ? imagePaths.filter(Boolean) : imagePaths ? [imagePaths] : [];
-  if (paths.length) {
-    throw new BiliError('API 图片评论会被 B 站隐藏', {
-      code: -400,
-      hint: '请通过 post_comment 的 image_paths 发布带图评论（自动走浏览器路径）。',
-    });
-  }
   const mentionIds = normalizeMentionIds(mentionUserIds);
   if (mentionIds.length > 10) throw new BiliError('单次最多 @ 10 个用户', { code: -400 });
   if (parent && !root) {

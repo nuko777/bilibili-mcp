@@ -262,7 +262,7 @@ BILI_LIVE_TEST=1 BILI_LIVE_WRITE=1 npm run test:live
 
 ### 版本约定
 
-- 预发布：`0.1.0-beta.N`，tag 为 `v0.1.0-beta.N`（例如 `v0.1.0-beta.11`），npm dist-tag 为 `beta`。
+- 预发布：`0.1.0-beta.N`，tag 为 `v0.1.0-beta.N`（例如 `v0.1.0-beta.12`），npm dist-tag 为 `beta`。
 - 正式版：`X.Y.Z`，tag 为 `vX.Y.Z`，npm dist-tag 为 `latest`。
 - DSH 插件随主包一起发布（`package.json` 的 `dsh.bundle`），不需要单独发版。
 - 不要重复发布已存在的版本；工作流检测到 npm 上已有同版本会跳过 publish，但仍会创建 GitHub Release。
@@ -271,19 +271,19 @@ BILI_LIVE_TEST=1 BILI_LIVE_WRITE=1 npm run test:live
 
 ```bash
 # 1. 改版本号（不要让它自动打 tag）+ 更新 CHANGELOG.md
-npm version 0.1.0-beta.11 --no-git-tag-version
+npm version 0.1.0-beta.12 --no-git-tag-version
 
 # 2. 跑离线测试
 npm test
 
 # 3. 提交
 git add -A
-git commit -m "release: 0.1.0-beta.11"
+git commit -m "release: 0.1.0-beta.12"
 
 # 4. 打 annotated tag 并推送（tag 才会触发 Release）
-git tag -a v0.1.0-beta.11 -m "v0.1.0-beta.11"
+git tag -a v0.1.0-beta.12 -m "v0.1.0-beta.12"
 git push origin main
-git push origin v0.1.0-beta.11
+git push origin v0.1.0-beta.12
 ```
 
 > 只推 `main` 不会发包，必须推 tag。工作流会校验 tag 必须等于 `v${package.json.version}`，不一致会直接失败。

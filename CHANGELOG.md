@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.12 — 2026-12-09
 
-- 新增 `login_qr` / `login_qr_check`：通过外部 agent-browser 扫码登录，二维码在对话中展示，不轮询；登录成功后写入 `cookies.json`（51 个工具）
+- 新增 `login_qr` / `login_qr_check`：通过外部 agent-browser 扫码登录，二维码在对话中展示，不轮询；登录成功后写入 `cookies.json`（50 个工具）
 - `auth_status` 每日首次静默刷新 `bili_ticket` 并写回本地 Cookie；登录提示改为扫码流程
 - 移除 `scripts/cookie.mjs` 与 `cookie` npm script，登录入口统一为扫码工具
 - 移除 `bilibili-login` / `bilibili-browser-comment` skill，登录和图片评论改由 MCP 工具完成

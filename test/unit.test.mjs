@@ -33,6 +33,7 @@ import { videoFrames } from '../src/media/frames.mjs';
 import { listFavorites, listFavoriteFolders } from '../src/api/favorites.mjs';
 import { decodeDanmakuSeg, decodeDanmakuView } from '../src/api/danmaku.mjs';
 import { downloadImages, isAllowedImageUrl, pruneImageCache } from '../src/media/images.mjs';
+import { postImageComment } from '../src/media/image-comment.mjs';
 
 const IMG = '7cd084941338484aae1ad9425b84077c';
 const SUB = '4932caff0ff746eab6f01bf08b70ac45';
@@ -756,6 +757,55 @@ test('post_comment routes image paths to the browser path', async () => {
     assert.equal(result.action, 'image_comment');
     assert.equal(result.image_path, image);
   } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('post_image_comment runs through the injected browser runner', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bili-image-runner-'));
+  const image = path.join(dir, 'a.png');
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await fs.writeFile(image, png);
+  await fs.writeFile(path.join(dir, 'cookies.json'), JSON.stringify({
+    version: 1,
+    savedAt: new Date().toISOString(),
+    source: 'file',
+    cookies: { SESSDATA: 's', DedeUserID: '1', bili_jct: 'c', buvid3: 'b', buvid4: 'b4' },
+  }));
+  const previousConfig = process.env.BILI_CONFIG_DIR;
+  const previousCookie = process.env.BILI_COOKIE;
+  delete process.env.BILI_COOKIE;
+  process.env.BILI_CONFIG_DIR = dir;
+  const calls = [];
+  const payload = { ok: true, rpid: '123', has_image: true, pictures: [{ img_src: 'https://i0.hdslb.com/x.png' }] };
+  const runner = async (args) => {
+    calls.push(args);
+    if (args[0] === '--version') return { code: 0, stdout: 'agent-browser 0', stderr: '' };
+    if (args[0] === 'eval' && args[1] === '--stdin') return { code: 0, stdout: '"started"', stderr: '' };
+    if (args[0] === 'eval' && String(args[1]).includes('__biliResult')) {
+      return { code: 0, stdout: JSON.stringify(payload), stderr: '' };
+    }
+    return { code: 0, stdout: '', stderr: '' };
+  };
+  try {
+    const result = await postImageComment({
+      video: 'BV1img000001',
+      imagePath: image,
+      message: '喵',
+      confirm: true,
+      runner,
+    });
+    assert.equal(result.rpid, '123');
+    assert.equal(result.has_image, true);
+    assert.ok(calls.some((args) => args[0] === 'cookies' && args[1] === 'set' && args[2] === 'SESSDATA'));
+  } finally {
+    if (previousConfig === undefined) delete process.env.BILI_CONFIG_DIR;
+    else process.env.BILI_CONFIG_DIR = previousConfig;
+    if (previousCookie === undefined) delete process.env.BILI_COOKIE;
+    else process.env.BILI_COOKIE = previousCookie;
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

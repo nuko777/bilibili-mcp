@@ -1,11 +1,10 @@
 import fs from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { BiliError } from '../core/errors.mjs';
 import { resolveBootstrapCookies } from '../core/config.mjs';
 import { parseCookieHeader, LOGIN_COOKIE_NAMES } from '../core/cookies.mjs';
-import { resolveAgentBrowserBinary } from '../core/agent-browser.mjs';
+import { resolveAgentBrowserBinary, runAgentBrowser } from '../core/agent-browser.mjs';
 
 /**
  * Publish an image comment through the external agent-browser CLI. Pure API
@@ -36,60 +35,8 @@ function normalizeTargetUrl(value) {
   return url.toString();
 }
 
-function run(bin, args, { input = null, timeoutMs = 120_000 } = {}) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
-    let stdout = '';
-    let stderr = '';
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      try { child.kill('SIGKILL'); } catch { /* ignore */ }
-      reject(new BiliError('agent-browser 命令超时', { code: -400, hint: args.slice(0, 3).join(' ') }));
-    }, timeoutMs);
-    const append = (current, chunk) => {
-      const next = current + chunk.toString();
-      return next.length > 2 * 1024 * 1024 ? next.slice(-1_000_000) : next;
-    };
-    child.stdout.on('data', (chunk) => { stdout = append(stdout, chunk); });
-    child.stderr.on('data', (chunk) => { stderr = append(stderr, chunk); });
-    child.on('error', (error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      reject(new BiliError('无法运行 agent-browser', { code: -400, hint: error.message }));
-    });
-    child.on('close', (code) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve({ code, stdout, stderr });
-    });
-    child.stdin.end(input ?? '');
-  });
-}
-
-async function agentBrowser(bin, args, options = {}, { retries = 0 } = {}) {
-  let last;
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    last = await run(bin, args, { input: options.input, timeoutMs: options.timeoutMs });
-    const combined = `${last.stdout}\n${last.stderr}`;
-    const retryable = last.code !== 0 && /Resource temporarily unavailable|temporarily unavailable|timed out|timeout/i.test(combined);
-    if (!retryable || attempt === retries) return last;
-    await sleep(1200 * (attempt + 1));
-  }
-  return last;
-}
-
-async function ensureAgentBrowser(bin) {
-  const result = await agentBrowser(bin, ['--version'], { timeoutMs: 15_000 });
-  if (result.code !== 0) {
-    throw new BiliError('无法运行 agent-browser', {
-      code: -400,
-      hint: `${(result.stderr || result.stdout).trim().slice(0, 200)}；先 npm i -g agent-browser 或设置 AGENT_BROWSER_BIN。`,
-    });
-  }
+async function ensureAgentBrowser(run, bin) {
+  await run(['--version'], { bin, timeoutMs: 15_000 });
 }
 
 async function loadLoginCookies() {
@@ -105,37 +52,17 @@ async function loadLoginCookies() {
   return selected;
 }
 
-async function injectCookies(bin, cookies, timeoutMs = 20_000) {
-  const names = Object.keys(cookies);
-  const opened = await agentBrowser(bin, ['open'], { timeoutMs: 30_000 }, { retries: 1 });
-  if (opened.code !== 0) {
-    throw new BiliError('agent-browser 打开页面失败', {
-      code: -400,
-      hint: (opened.stderr || opened.stdout).trim().slice(0, 300),
-    });
-  }
-  for (const name of names) {
+async function injectCookies(run, bin, cookies, timeoutMs = 20_000) {
+  await run(['open'], { bin, timeoutMs: 30_000, retries: 1 });
+  for (const name of Object.keys(cookies)) {
     const args = ['cookies', 'set', name, cookies[name], '--domain', '.bilibili.com', '--path', '/', '--secure'];
     if (name === 'SESSDATA') args.push('--http-only');
-    const result = await agentBrowser(bin, args, { timeoutMs });
-    if (result.code !== 0) {
-      throw new BiliError(`写入 Cookie 失败：${name}`, {
-        code: -400,
-        hint: (result.stderr || result.stdout).trim().slice(0, 200),
-      });
-    }
+    await run(args, { bin, timeoutMs });
   }
-  return names.length;
 }
 
-async function navigate(bin, url, timeoutMs) {
-  const result = await agentBrowser(bin, ['open', url], { timeoutMs }, { retries: 1 });
-  if (result.code !== 0) {
-    throw new BiliError(`打开页面失败：${url}`, {
-      code: -400,
-      hint: (result.stderr || result.stdout).trim().slice(0, 300),
-    });
-  }
+async function navigate(run, bin, url, timeoutMs) {
+  await run(['open', url], { bin, timeoutMs, retries: 1 });
   await sleep(1200);
 }
 
@@ -159,11 +86,8 @@ function parseEvalResult(stdout) {
   return null;
 }
 
-async function evalExpression(bin, expression, { timeoutMs = 30_000, retries = 0 } = {}) {
-  const result = await agentBrowser(bin, ['eval', expression], { timeoutMs }, { retries });
-  if (result.code !== 0) {
-    throw new BiliError('agent-browser eval 失败', { code: -400, hint: (result.stderr || result.stdout).trim().slice(0, 300) });
-  }
+async function evalExpression(run, bin, expression, { timeoutMs = 30_000, retries = 0 } = {}) {
+  const result = await run(['eval', expression], { bin, timeoutMs, retries });
   return parseEvalResult(result.stdout);
 }
 
@@ -183,14 +107,11 @@ async function loadImage(imagePath) {
   return { imageBase64: data.toString('base64'), imageName: path.basename(imagePath), imageType };
 }
 
-async function evalInPage(bin, script, timeoutMs) {
-  const result = await agentBrowser(bin, ['eval', '--stdin'], { input: script, timeoutMs });
-  if (result.code !== 0) {
-    throw new BiliError('页面脚本执行失败', { code: -400, hint: (result.stderr || result.stdout).trim().slice(0, 400) });
-  }
+async function evalInPage(run, bin, script, timeoutMs) {
+  await run(['eval', '--stdin'], { bin, input: script, timeoutMs });
 }
 
-export async function postImageComment({ video, dynamicId, imagePath, message, confirm = false } = {}) {
+export async function postImageComment({ video, dynamicId, imagePath, message, confirm = false, runner = runAgentBrowser } = {}) {
   const text = String(message ?? '').trim();
   if (!text) throw new BiliError('评论内容不能为空', { code: -400 });
   if (text.length > 1000) throw new BiliError('评论内容过长（最多 1000 字）', { code: -400 });
@@ -216,10 +137,10 @@ export async function postImageComment({ video, dynamicId, imagePath, message, c
   }
 
   const bin = resolveAgentBrowserBinary();
-  await ensureAgentBrowser(bin);
+  await ensureAgentBrowser(runner, bin);
   const cookies = await loadLoginCookies();
-  await injectCookies(bin, cookies);
-  await navigate(bin, url, 45_000);
+  await injectCookies(runner, bin, cookies);
+  await navigate(runner, bin, url, 45_000);
   const loaded = await loadImage(image);
   const payload = {
     text,
@@ -234,12 +155,12 @@ window.postBiliImageComment(${JSON.stringify(payload)})
   .then((result) => { window.__biliResult = result; })
   .catch((error) => { window.__biliResult = { ok: false, error: String(error && error.message ? error.message : error) }; });
 'started';`;
-  await evalInPage(bin, script, DEFAULT_TIMEOUT_MS + 30_000);
+  await evalInPage(runner, bin, script, DEFAULT_TIMEOUT_MS + 30_000);
 
   const deadline = Date.now() + DEFAULT_TIMEOUT_MS + 30_000;
   let result = null;
   while (Date.now() < deadline) {
-    const current = await evalExpression(bin, 'window.__biliResult ? JSON.stringify(window.__biliResult) : ""', {
+    const current = await evalExpression(runner, bin, 'window.__biliResult ? JSON.stringify(window.__biliResult) : ""', {
       timeoutMs: 15_000,
       retries: 1,
     });

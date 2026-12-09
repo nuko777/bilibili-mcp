@@ -1,10 +1,11 @@
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { serializeCookies } from './cookies.mjs';
 
 const APP_DIR = 'bilibili-mcp';
 
-export function defaultConfigDir() {
+function defaultConfigDir() {
   if (process.env.BILI_CONFIG_DIR) {
     return path.resolve(process.env.BILI_CONFIG_DIR);
   }
@@ -14,7 +15,7 @@ export function defaultConfigDir() {
   return path.join(os.homedir(), '.config', APP_DIR);
 }
 
-export function defaultCacheDir() {
+function defaultCacheDir() {
   if (process.env.BILI_CACHE_DIR) {
     return path.resolve(process.env.BILI_CACHE_DIR);
   }
@@ -26,12 +27,13 @@ export function defaultCacheDir() {
 
 export function paths() {
   const configDir = defaultConfigDir();
+  const cacheDir = defaultCacheDir();
   return {
     configDir,
     cookieFile: path.join(configDir, 'cookies.json'),
-    cacheDir: defaultCacheDir(),
-    framesDir: path.join(defaultCacheDir(), 'frames'),
-    imagesDir: path.join(defaultCacheDir(), 'images'),
+    cacheDir,
+    framesDir: path.join(cacheDir, 'frames'),
+    imagesDir: path.join(cacheDir, 'images'),
   };
 }
 
@@ -95,7 +97,7 @@ export async function writeStoredCookies(cookies, source = 'external') {
   return payload;
 }
 
-export function envCookieParts() {
+function envCookieParts() {
   const names = {
     SESSDATA: 'BILI_SESSDATA',
     bili_jct: 'BILI_JCT',
@@ -120,12 +122,12 @@ export async function resolveBootstrapCookies() {
   const envParts = envCookieParts();
   const stored = await readStoredCookies();
   const merged = { ...(stored.cookies || {}), ...envParts };
-  const entries = Object.entries(merged);
-  if (!entries.length) {
+  const cookieHeader = serializeCookies(merged);
+  if (!cookieHeader) {
     return { cookieHeader: '', source: 'none', savedAt: null };
   }
   return {
-    cookieHeader: entries.map(([key, value]) => `${key}=${value}`).join('; '),
+    cookieHeader,
     source: Object.keys(envParts).length ? (stored.cookies && Object.keys(stored.cookies).length ? 'env+file' : 'env') : stored.source,
     savedAt: stored.savedAt,
   };

@@ -7,43 +7,10 @@ import { findFfmpeg } from '../media/ffmpeg.mjs';
 import { parseAgentBrowserCookies } from '../core/cookie-input.mjs';
 import { missingLoginCookies } from '../core/cookies.mjs';
 import { writeStoredCookies } from '../core/config.mjs';
-import { resolveAgentBrowserBinary } from '../core/agent-browser.mjs';
+import { runAgentBrowser } from '../core/agent-browser.mjs';
 
 const LOGIN_URL = 'https://passport.bilibili.com/login';
 const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav';
-const AGENT_BROWSER_HINT =
-  'agent-browser 是外部依赖：先 npm i -g agent-browser，或把 AGENT_BROWSER_BIN 指向可执行文件。本工具只调用它，不内置浏览器。';
-
-function runAgentBrowser(args, { timeoutMs = 120_000 } = {}) {
-  const bin = resolveAgentBrowserBinary();
-  return new Promise((resolve, reject) => {
-    execFile(
-      bin,
-      args,
-      { timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, windowsHide: true },
-      (error, stdout, stderr) => {
-        if (error) {
-          const detail = String(stderr || stdout || error.message || '').trim().slice(0, 300);
-          if (error.code === 'ENOENT') {
-            reject(new BiliError('未找到 agent-browser', { code: -400, hint: AGENT_BROWSER_HINT }));
-            return;
-          }
-          if (error.killed) {
-            reject(new BiliError('agent-browser 执行超时', { code: -400, hint: '页面可能加载太慢，稍后重试。' }));
-            return;
-          }
-          reject(new BiliError(`agent-browser 执行失败：${detail || '未知错误'}`, {
-            code: -400,
-            hint: AGENT_BROWSER_HINT,
-          }));
-          return;
-        }
-        resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') });
-      },
-    );
-  });
-}
-
 async function enlargeQr(input, output) {
   const ffmpeg = findFfmpeg();
   if (!ffmpeg) return null;

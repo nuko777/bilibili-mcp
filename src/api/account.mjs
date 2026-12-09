@@ -1,6 +1,6 @@
 import { needsTicketRefresh } from '../core/ticket.mjs';
 
-export async function nav(client) {
+async function nav(client) {
   const json = await client.get('https://api.bilibili.com/x/web-interface/nav', {}, { allowCodes: [0, -101], cacheTtl: 0 });
   return json;
 }

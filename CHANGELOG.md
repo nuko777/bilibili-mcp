@@ -5,6 +5,9 @@
 - 图片评论从独立 CLI 整合为 `src/media/image-comment.mjs` 内部模块，`post_comment` 直接调用，不再启动子进程
 - 删除 `src/api/image-comment.mjs`，agent-browser 解析移到 `src/core/agent-browser.mjs`
 - 页面脚本抽到 `src/media/page-scripts/bili-image-comment.js`；清理死 Cookie 解析器和 3 个相关测试
+- agent-browser 子进程封装统一到 `src/core/agent-browser.mjs`，login 和图片评论共用
+- 图片上传辅助移到 `src/media/image-upload.mjs`；config/paths 清理
+- 新增图片评论 runner 单测（60 项）
 
 ## 0.1.0-beta.12 — 2026-12-09
 

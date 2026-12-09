@@ -10,7 +10,7 @@ whenToUse: 当 mcp__bilibili__* 返回未登录，或首次使用、Cookie 过�
 
 ## 流程
 
-1. 调用 `login_qr`（无参数）：通过 agent-browser 打开 B站海外登录页，返回二维码图片，约 3 分钟有效。
+1. 调用 `login_qr`（无参数）：通过 agent-browser 打开 B站登录页（国内），返回二维码图片，约 3 分钟有效。
 2. 把二维码给用户扫；扫码并在手机确认。**不要轮询**，等用户回复。
 3. 用户确认后调用 `login_qr_check`：
    - 已登录：Cookie 写入 `cookies.json`，关闭浏览器，返回昵称/UID；

@@ -9,7 +9,7 @@ import { parseAgentBrowserCookies } from '../core/cookie-input.mjs';
 import { missingLoginCookies } from '../core/cookies.mjs';
 import { writeStoredCookies } from '../core/config.mjs';
 
-const LOGIN_URL = 'https://passport.bilibili.com/login?site=OVERSEAS';
+const LOGIN_URL = 'https://passport.bilibili.com/login';
 const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav';
 const AGENT_BROWSER_HINT =
   'agent-browser 是外部依赖：先 npm i -g agent-browser，或把 AGENT_BROWSER_BIN 指向可执行文件。本工具只调用它，不内置浏览器。';

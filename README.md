@@ -61,7 +61,7 @@ npm start         # 启动 stdio MCP Server
 
 MCP 不直接读取你日常浏览器的 Cookie；扫码登录由 `login_qr` 工具调用外部 `agent-browser` 完成。前置条件：安装 `agent-browser`（`npm i -g agent-browser`，或设置 `AGENT_BROWSER_BIN`），并准备可用的 Chrome（`agent-browser doctor` 可检查）。
 
-1. 调用 `login_qr`：通过 agent-browser 打开 B站海外登录页，返回二维码图片（约 3 分钟有效）。
+1. 调用 `login_qr`：通过 agent-browser 打开 B站登录页（国内），返回二维码图片（约 3 分钟有效）。
 2. 用户扫码并在手机确认；agent 不轮询，等用户回复。
 3. 调用 `login_qr_check`：已登录则把 Cookie 写入本地 `cookies.json` 并关闭浏览器；未登录可再次检查或重新获取二维码。
 

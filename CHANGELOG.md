@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.13 — 2026-12-09
 
 - 图片评论从独立 CLI 整合为 `src/media/image-comment.mjs` 内部模块，`post_comment` 直接调用，不再启动子进程
 - 删除 `src/api/image-comment.mjs`，agent-browser 解析移到 `src/core/agent-browser.mjs`

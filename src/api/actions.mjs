@@ -458,6 +458,12 @@ export async function postComment(
   if (!text) throw new BiliError('评论内容不能为空', { code: -400 });
   if (text.length > 1000) throw new BiliError('评论内容过长（最多 1000 字）', { code: -400 });
   const paths = Array.isArray(imagePaths) ? imagePaths.filter(Boolean) : imagePaths ? [imagePaths] : [];
+  if (paths.length) {
+    throw new BiliError('API 图片评论会被 B 站隐藏', {
+      code: -400,
+      hint: '请使用 post_image_comment（浏览器路径）发布带图评论。',
+    });
+  }
   const mentionIds = normalizeMentionIds(mentionUserIds);
   if (mentionIds.length > 10) throw new BiliError('单次最多 @ 10 个用户', { code: -400 });
   if (parent && !root) {
@@ -475,7 +481,6 @@ export async function postComment(
     comment_oid: oid,
     comment_type: type,
     message: text,
-    image_paths: paths.length ? paths : undefined,
     reply_to: isNestedReply ? String(parent) : undefined,
     mention_user_ids: mentionIds.length ? mentionIds : undefined,
     root: root ? String(root) : undefined,
@@ -520,11 +525,6 @@ export async function postComment(
     resolved.kind === 'video'
       ? `https://www.bilibili.com/video/${target.bvid}/`
       : `https://www.bilibili.com/opus/${target.dynamic_id}`;
-  await assertImageBatch(paths);
-  const pics = [];
-  for (const filePath of paths) {
-    pics.push(await uploadBfsImage(client, filePath, { referer }));
-  }
   const form = {
     oid,
     type,
@@ -538,7 +538,6 @@ export async function postComment(
   if (syncToDynamic) form.sync_to_dynamic = 1;
   if (root) form.root = String(root);
   if (parent) form.parent = String(parent);
-  if (pics.length) form.pictures = JSON.stringify(pics);
   // B站 now requires WBI signing on /x/v2/reply/add. A plain form POST is
   // accepted with state=0, but the comment is then only visible to its author
   // (state=17, anonymous reads return 12006). The web UI sends w_rid/wts too.
@@ -576,8 +575,6 @@ export async function postComment(
     }
   }
   const pendingReview = state === 11 || state === 17;
-  const responsePictures = result.data?.reply?.content?.pictures;
-  const pictures = Array.isArray(responsePictures) && responsePictures.length ? responsePictures : pics;
   return {
     ok: result.code === 0,
     action: 'comment',
@@ -588,15 +585,6 @@ export async function postComment(
     message: finalMessage,
     reply_to: replyTo || undefined,
     mentions: mentions.length ? mentions : undefined,
-    pictures: pictures.length
-      ? pictures.map((picture) => ({
-          url: String(picture.img_src || picture.url || ''),
-          width: Number(picture.img_width ?? picture.width) || 0,
-          height: Number(picture.img_height ?? picture.height) || 0,
-          size: Number(picture.img_size ?? picture.size) || 0,
-        }))
-      : undefined,
-    has_image: pictures.length > 0,
     state,
     visible,
     pending_review: pendingReview,

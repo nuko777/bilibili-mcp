@@ -73,17 +73,15 @@ Cookie 文件位置：
 
 也支持环境变量：`BILI_COOKIE`（完整 Cookie 头，优先级最高），或 `BILI_SESSDATA` / `BILI_JCT` / `BILI_DEDEUSERID` / `BILI_BUVID3` / `BILI_BUVID4`（与文件合并）。运行中的 MCP 会检查 `cookies.json` 的 mtime，文件更新后自动重载；完整 `BILI_COOKIE` 在进程生命周期内固定。
 
-每日首次调用 `auth_status` 会刷新 `bili_ticket` 并静默写回 `cookies.json`；它只返回元数据，不返回 Cookie 值。未登录时先调用 `login_qr`。每日运营流程见 [skills/bilibili-ops/SKILL.md](skills/bilibili-ops/SKILL.md)，扫码细节见 [skills/bilibili-login/SKILL.md](skills/bilibili-login/SKILL.md)。
+每日首次调用 `auth_status` 会刷新 `bili_ticket` 并静默写回 `cookies.json`；它只返回元数据，不返回 Cookie 值。未登录时先调用 `login_qr`。每日运营流程见 [skills/bilibili-ops/SKILL.md](skills/bilibili-ops/SKILL.md)。
 
 ## Skills
 
-仓库 `skills/` 下随包提供 4 个 DSH skill：
+仓库 `skills/` 下随包提供 2 个 DSH skill：
 
 | Skill | 用途 |
 | --- | --- |
-| [`bilibili-login`](skills/bilibili-login/SKILL.md) | 用 `login_qr` / `login_qr_check` 扫码登录（外部 agent-browser），处理未登录 |
-| [`bilibili-video-digest`](skills/bilibili-video-digest/SKILL.md) | 单个视频的理解：元信息、字幕/关键帧选型、返回字段与取帧 |
-| [`bilibili-browser-comment`](skills/bilibili-browser-comment/SKILL.md) | 浏览器图片评论兜底（API 图片评论异常时用） |
+| [`bilibili-video-analysis`](skills/bilibili-video-analysis/SKILL.md) | 单个视频的理解：元信息、字幕/关键帧选型、返回字段与取帧 |
 | [`bilibili-ops`](skills/bilibili-ops/SKILL.md) | 账号自主运营手册：人设、评论风格、互动边界与每日节奏 |
 
 `bilibili-ops` 面向账号自主运营，其余三个面向用户请求；写工具都要传 `confirm: true` 才会真正执行。
@@ -98,7 +96,7 @@ src/server.mjs
   ├─ initialize / tools/list / tools/call / ping
   ├─ Cookie 文件 mtime 检查与热重载
   ├─ 工具参数校验
-  └─ src/tools/index.mjs（50 个工具）
+  └─ src/tools/index.mjs（51 个工具）
         ├─ src/api/*      业务 API 与字段归一化
         ├─ src/core/*     HTTP、WBI、Cookie、配置、错误
         └─ src/media/*    字幕、关键帧、播放流、ffmpeg
@@ -115,7 +113,7 @@ src/server.mjs
 - WBI：`wts` + `w_rid`；签名和最终 query 使用同一个编码函数，避免 `%20` / `+` 与 `!'()*` 二次编码不一致。
 - `bili_ticket`：每日首次 `auth_status` 调用 `GenWebTicket` 刷新并静默写回本地；只返回元数据。
 - 图片上传：手写 multipart 并显式设置 `Content-Length`；Node `FormData` 的 chunked 编码会被 B站 CSRF 解析拒绝。
-- 评论带图：`post_comment` 支持 `image_paths`（jpg/png/gif，最多 9 张，单张 <10MB），先上传 BFS 再随 `pictures` 发布；API 路径异常时可改用 `bilibili-browser-comment` 的浏览器兜底。
+- 评论带图：`post_comment` 只支持纯文本；图片评论用 `post_image_comment`（内部调用 agent-browser 脚本，API 图片评论会被 B站隐藏）。
 - 视频评论的 `Referer` 必须是视频页 URL；用默认首页会被判为低信任请求并进入 `state=17`。
 
 ### 关键接口
@@ -174,7 +172,7 @@ src/server.mjs
 | 消息 | `notifications`、`messages` |
 | 动态/历史 | `dynamic_feed`、`dynamic_detail`、`user_dynamics`（指定用户/自己）、`history`、`toview` |
 
-### 写入（19）
+### 写入（20）
 
 | 工具 | 说明 |
 |---|---|
@@ -186,7 +184,8 @@ src/server.mjs
 | `create_favorite_folder` | 创建收藏夹 |
 | `edit_favorite_folder` | 修改收藏夹名称/简介/公开状态 |
 | `delete_favorite_folder` | 删除一个或多个收藏夹 |
-| `post_comment` | 视频/动态评论、楼中楼回复、@、可带图（`image_paths`，最多 9 张）、可同时转发动态 |
+| `post_comment` | 视频/动态纯文本评论、楼中楼回复、@、可同时转发动态；带图请用 `post_image_comment` |
+| `post_image_comment` | 浏览器路径发布图片评论（内部运行 `scripts/post-image-comment.mjs`，需要 agent-browser） |
 | `delete_comment` | 删除自己的视频/动态评论；不可撤销 |
 | `delete_dynamic` | 删除自己的动态；不可撤销 |
 | `top_dynamic` | 置顶/取消置顶自己的动态 |
@@ -329,7 +328,7 @@ Cookie 等价于账号密码。
 
 ### 图片上传
 
-`post_dynamic` 和 `post_comment` 的 `image_paths` 按设计允许读取本机任意可读图片路径，不限制目录。这是本地特权能力：
+`post_dynamic` 的 `image_paths` 和 `post_image_comment` 的 `image_path` 会读取本机图片路径，不限制目录；`post_comment` 的 `image_paths` 会直接拒绝。这是本地特权能力：
 
 - 不要在不可信提示、不可信 agent 或远程调用下开放写工具。
 - 只上传你明确知道路径和内容的图片。
@@ -356,7 +355,7 @@ Cookie 等价于账号密码。
 src/
   server.mjs            stdio MCP 入口
   mcp/protocol.mjs      JSON-RPC 结果/工具描述
-  tools/index.mjs       50 个工具 schema + 参数校验
+  tools/index.mjs       51 个工具 schema + 参数校验
   core/                 HTTP、WBI、bili_ticket、Cookie、配置、错误、格式化
   api/                  榜单、视频、互动、关系、收藏、消息、动态
   media/                字幕、关键帧、播放流、ffmpeg

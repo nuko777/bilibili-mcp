@@ -736,14 +736,26 @@ test('user history tools require mid and are read-only', () => {
   assert.doesNotThrow(() => validateToolArgs(favorites, { mid: '42' }));
 });
 
-test('post_comment accepts image paths', () => {
-  const tool = toolMap.get('post_comment');
+test('post_comment rejects image paths and post_image_comment is available', async () => {
+  const fake = { requireLogin() {} };
+  await assert.rejects(
+    postComment(fake, {
+      bvid: 'BV1img000001',
+      message: '喵',
+      imagePaths: ['C:/tmp/7.png'],
+      confirm: true,
+    }),
+    (error) => error.code === -400 && /post_image_comment/.test(error.hint || ''),
+  );
+  const tool = toolMap.get('post_image_comment');
   assert.ok(tool);
+  assert.equal(tool.annotations.readOnlyHint, false);
   assert.doesNotThrow(() => validateToolArgs(tool, {
     video: 'BV1img000001',
+    image_path: 'C:/tmp/7.png',
     message: '喵',
-    image_paths: ['C:/tmp/7.png'],
   }));
+  assert.throws(() => validateToolArgs(tool, { image_path: 'C:/tmp/7.png' }), /缺少必填参数/);
 });
 
 test('search min_play filters low-view results', async () => {

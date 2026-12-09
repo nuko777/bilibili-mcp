@@ -14,7 +14,7 @@ const NAV_URL = 'https://api.bilibili.com/x/web-interface/nav';
 const AGENT_BROWSER_HINT =
   'agent-browser 是外部依赖：先 npm i -g agent-browser，或把 AGENT_BROWSER_BIN 指向可执行文件。本工具只调用它，不内置浏览器。';
 
-function resolveAgentBrowser() {
+export function resolveAgentBrowserBinary() {
   const configured = process.env.AGENT_BROWSER_BIN;
   if (configured && configured.trim()) return configured.trim();
   if (process.platform === 'win32') {
@@ -39,7 +39,7 @@ function resolveAgentBrowser() {
 }
 
 function runAgentBrowser(args, { timeoutMs = 120_000 } = {}) {
-  const bin = resolveAgentBrowser();
+  const bin = resolveAgentBrowserBinary();
   return new Promise((resolve, reject) => {
     execFile(
       bin,

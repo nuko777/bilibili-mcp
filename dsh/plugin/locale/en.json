@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Bilibili MCP",
-    "description": "Registers the Bilibili MCP server bundled in this package with the harness MCP manager and exposes its 31 read and 19 write tools as mcp__bilibili__*. It logs in through login_qr and reuses the saved cookies; write tools stay dry-run until confirm=true."
+    "description": "Registers the Bilibili MCP server bundled in this package with the harness MCP manager and exposes its 31 read and 20 write tools as mcp__bilibili__*. It logs in through login_qr and reuses the saved cookies; write tools stay dry-run until confirm=true."
   }
 }

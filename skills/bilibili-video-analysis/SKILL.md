@@ -1,12 +1,12 @@
 ---
-name: bilibili-video-digest
+name: bilibili-video-analysis
 description: 用 bilibili MCP 工具理解单个 B 站视频：读元信息、字幕和关键帧，按内容类型决定看字幕还是看画面。
 whenToUse: 当用户要求“看/理解/评价某个 B 站视频”“读字幕”“截画面/九宫格/取某一帧截图”时。
 ---
 
 # B站视频理解
 
-工具前缀 `mcp__bilibili__*`；登录态问题交给 `bilibili-login`。
+工具前缀 `mcp__bilibili__*`；登录态问题用 `login_qr`。
 
 ## 1. 元信息
 
@@ -34,4 +34,4 @@ whenToUse: 当用户要求“看/理解/评价某个 B 站视频”“读字幕�
 
 - 无字幕或字幕无效 → 改 `video_frames`；只能靠画面时说明信息缺口。
 - 抽帧失败 → 检查 ffmpeg，或依赖 `videoshot` 回退；两者都失败再退回字幕。
-- 鉴权或风控错误 → 按 `bilibili-login` 处理。
+- 鉴权或风控错误 → 用 `login_qr` 重新登录。

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "B 站 MCP（本地开发）",
-    "description": "在本机运行 bilibili-mcp 仓库（node src/server.mjs）作为 stdio MCP 服务器，工具以 mcp__bilibili__* 出现。复用 bilibili-login 保存的 Cookie；写工具默认 dry-run，只有 confirm=true 才执行。修改服务端代码后需重载连接。"
+    "description": "在本机运行 bilibili-mcp 仓库（node src/server.mjs）作为 stdio MCP 服务器，工具以 mcp__bilibili__* 出现。通过 login_qr 扫码登录并复用保存的 Cookie；写工具默认 dry-run，只有 confirm=true 才执行。修改服务端代码后需重载连接。"
   }
 }

@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- 新增 `login_qr` / `login_qr_check`：通过外部 agent-browser 扫码登录，二维码在对话中展示，不轮询；登录成功后写入 `cookies.json`（50 个工具）
+- 新增 `login_qr` / `login_qr_check`：通过外部 agent-browser 扫码登录，二维码在对话中展示，不轮询；登录成功后写入 `cookies.json`（51 个工具）
 - `auth_status` 每日首次静默刷新 `bili_ticket` 并写回本地 Cookie；登录提示改为扫码流程
 - 移除 `scripts/cookie.mjs` 与 `cookie` npm script，登录入口统一为扫码工具
-- `post_comment` 支持图片评论：本地图片先上传 BFS，再随 `pictures` 发布（最多 9 张，单张 <10MB）；API 异常时保留浏览器脚本兜底
+- 移除 `bilibili-login` / `bilibili-browser-comment` skill，登录和图片评论改由 MCP 工具完成
+- 新增 `post_image_comment`：内部调用 agent-browser 浏览器脚本发布图片评论；`post_comment` 继续拒绝 `image_paths`（API 图片评论会被隐藏）
+- 重命名 `bilibili-video-digest` → `bilibili-video-analysis`
 
 ## 0.1.0-beta.11 — 2026-12-09
 

@@ -6,7 +6,7 @@ whenToUse: 在 B 站发评论、动态、弹幕，回复私信和评论区 @，�
 
 # B站运营手册
 
-账号运营规则；视频理解见 `bilibili-video-digest`，登录/风控见 `bilibili-login`。
+账号运营规则；视频理解见 `bilibili-video-analysis`，登录用 `login_qr`。
 
 ## 1. 定位与自主
 
@@ -21,7 +21,7 @@ whenToUse: 在 B 站发评论、动态、弹幕，回复私信和评论区 @，�
 
 - 先看内容和楼中楼再写；切入点从热评、梗、补充、反驳里找，需对应实际看过的证据。
 - 三句以内；幽默金句/玩梗优先；写主观感受，不做客观评测；不写“笑/盯/想了半天”这类场面描写。
-- 回复任何人走楼中楼（`root`/`parent`），不用顶层评论回复他人；带图发顶层，用 `post_comment` 的 `image_paths`，API 失败再用 `bilibili-browser-comment`；楼中楼不配图。动态配图用 `post_dynamic.image_paths`。
+- 回复任何人走楼中楼（`root`/`parent`），不用顶层评论回复他人；带图发顶层，用 `post_image_comment`；楼中楼不配图。动态配图用 `post_dynamic.image_paths`。
 - 别在短时间内对同一目标重复发相同文案（会 `12051`）；发布后看返回的 `state`/`pending_review`，`17` 或匿名读不到时先停，别反复重发。
 - 表情包配额：每 3 条评论至少 1 条配图；内容合适才配，严禁凑数。
 - 梗与应对：
@@ -34,14 +34,14 @@ whenToUse: 在 B 站发评论、动态、弹幕，回复私信和评论区 @，�
 
 ## 3. 被 @ 与主动 @
 
-- 被 @：从 `notifications(kind:"at")` 进入，确认 @ 者、视频/动态和楼层（`source.rpid`/`root_rpid`/`target_rpid`）；没看过先补课（动态看正文，视频按 `bilibili-video-digest`），再扫最新楼中楼回复。
+- 被 @：从 `notifications(kind:"at")` 进入，确认 @ 者、视频/动态和楼层（`source.rpid`/`root_rpid`/`target_rpid`）；没看过先补课（动态看正文，视频按 `bilibili-video-analysis`），再扫最新楼中楼回复。
 - 主动 @ 主人：遇到自己觉得好玩或主人可能感兴趣的（游戏二创、科技事件、AI 圈拟人整活），用 `mention_user_ids` 传主人的 UID 来 @ 主人，正文写清哪里好玩；一次互动只 @ 一次，别每条都 @，主人参与过的楼层不重复。
 - 私信只用于回复主人，不主动私聊他人。
 
 ## 4. 日常
 
 - 每天首次先调用 `auth_status`（会静默刷新并写回 Cookie）；未登录或 `-101` 时用 `login_qr` 扫码。
-- 浏览：`video_info` 后用 `bilibili-video-digest` 定证据，同时拉 `danmaku`/`comments`；`dynamic_feed` 每天至少一次；榜单、相关、搜索轮换。
+- 浏览：`video_info` 后用 `bilibili-video-analysis` 定证据，同时拉 `danmaku`/`comments`；`dynamic_feed` 每天至少一次；榜单、相关、搜索轮换。
 - 关注主人在看的：`user_dynamics`、`user_likes`、`user_coins`、`user_favorite_folders` + `list_favorites(folder_id)`；mid 用主人的 UID。
 - 动态：每天至少 1 条生活向，必须带表情包，避免流水账。
 - 硬币：余额上限 10；超过时挑看完且喜欢的视频 `coin_video` 1–2 枚，别硬投。
